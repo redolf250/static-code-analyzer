@@ -38,9 +38,38 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
             metrics.push_back({{"file", file.path},
                                {"function", function.name},
                                {"line", function.location.line},
-                               {"complexity", function.complexity}});
+                               {"complexity", function.complexity},
+                               {"fan_in", function.fan_in},
+                               {"fan_out", function.fan_out}});
         }
     }
+
+    const graph::CallGraph& calls = report.call_graph;
+    Json nodes = Json::array();
+    for (std::size_t i = 0; i < calls.nodes.size(); ++i) {
+        nodes.push_back({{"id", i},
+                         {"file", calls.nodes[i].file},
+                         {"function", calls.nodes[i].name},
+                         {"line", calls.nodes[i].location.line}});
+    }
+    Json edges = Json::array();
+    for (const graph::CallEdge& edge : calls.edges) {
+        edges.push_back({{"from", edge.caller},
+                         {"to", edge.callee},
+                         {"calls", edge.calls},
+                         {"confidence", analysis::to_string(edge.confidence)}});
+    }
+    Json dynamic_imports = Json::array();
+    for (const graph::DynamicImport& import : calls.dynamic_imports) {
+        dynamic_imports.push_back({{"file", import.file},
+                                   {"line", import.location.line},
+                                   {"column", import.location.column}});
+    }
+    const Json call_graph = {{"nodes", nodes},
+                             {"edges", edges},
+                             {"external_calls", calls.external_calls},
+                             {"unresolved_calls", calls.unresolved},
+                             {"dynamic_imports", dynamic_imports}};
 
     Json document = {
         {"project", report.project},
@@ -53,12 +82,15 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
         {"classes_identified", report.classes()},
         {"cfg_nodes", report.cfg_nodes()},
         {"cfg_edges", report.cfg_edges()},
+        {"call_graph_nodes", calls.nodes.size()},
+        {"call_graph_edges", calls.edges.size()},
         {"findings_count", findings.size()},
         {"findings", findings},
         {"rules_skipped_files", skipped},
         {"syntax_errors", errors},
         {"failures", failures},
         {"warnings", report.warnings},
+        {"call_graph", call_graph},
         {"timings_ms",
          {{"discovery", report.timings.discovery_ms},
           {"read", report.timings.read_ms},

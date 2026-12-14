@@ -31,7 +31,7 @@ constexpr const char* usage =
     "  --exclude <name>          also skip this name or relative path (repeatable)\n"
     "  --severity <level>        show findings at this level or above: informational,\n"
     "                            low, medium, high, critical\n"
-    "  --metrics                 include the complexity of every function\n"
+    "  --metrics                 include each function's complexity, callers and callees\n"
     "  --help                    show this help\n";
 
 struct UsageError : std::runtime_error {

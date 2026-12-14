@@ -301,6 +301,7 @@ private:
             symbol.rest_sibling = rest_sibling;
             model_.symbols.push_back(std::move(symbol));
         }
+        model_.declarations.emplace(ts_node_start_byte(path.back().node), entry->second);
         define_declared(path, kind, entry->second);
         // Declarations can be merged; any exported one exports the name.
         if (is_exported(path)) model_.symbols[entry->second].exported = true;

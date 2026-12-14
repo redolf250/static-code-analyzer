@@ -41,9 +41,10 @@ docker run --rm -v "${PWD}:/work" scars analyze /work
 | `UNREACHABLE_CODE` | medium | The first statement of each region that can never run |
 | `DEAD_ASSIGNMENT` | medium | Assigned values that nothing can read |
 | `HIGH_COMPLEXITY` | medium, high above 20 | Functions with cyclomatic complexity above 10 |
+| `RECURSIVE_FUNCTION` | informational | Functions that call themselves or each other |
 
 `--severity <level>` keeps findings at that level or above, and `--metrics`
-lists the complexity of every function. A finding is `potential` rather than
+lists the complexity, callers and callees of every function. A finding is `potential` rather than
 `confirmed` when `eval`, `with` or script globals could use the name.
 
 Known limits:
@@ -57,6 +58,18 @@ Known limits:
 - Control flow does not split `&&` or `?:`, does not know that calls such as
   `process.exit()` never return, and is not modelled past 1000 nested statements.
 
+## Call graph
+
+The JSON report has a `call_graph` section with its nodes and edges. Calls are
+followed through relative imports, re-exports and `require`.
+
+- An edge is `potential` when something else may run, as with `this.method()`
+  or a reassigned variable.
+- Calls that cannot be followed are counted by reason, not guessed. This covers
+  callbacks, `obj.method()`, `obj[key]()` and `super`.
+- Not followed yet: `new`, static methods called on a class name, and `tsconfig`
+  path aliases (treated as external packages).
+
 ## Layout
 
 ```
@@ -65,7 +78,7 @@ include/scars/    public headers
 src/              library (scars_core)
   core/ ingest/ parse/   files and syntax trees
   semantic/              scopes and references
-  graph/ metrics/        control flow and complexity
+  graph/ metrics/        control flow, call graph and complexity
   analysis/ report/      pipeline, rules (analysis/rules/) and output
 tests/            unit tests and fixture project
 cmake/            dependencies and compiler warnings
@@ -82,9 +95,9 @@ it in `registry.cpp`.
 | Parsing | FR-006 to FR-010 | Done; FR-008 constructs are recognised internally, only functions and classes are counted |
 | Scopes and symbols | FR-011 to FR-014 | Scopes and references done (FR-012, FR-013); no separate intermediate representation or dependency extraction yet |
 | Control flow | FR-015 to FR-019 | Done, within the limits above |
-| Call graph | FR-020 to FR-024, FR-030 | Not started |
+| Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above |
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
 | Data-flow analyses | FR-031 | Live variables only; reaching definitions not started |
 | Redundant computation | FR-027 | Not started |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, severity filter; no filter by file or category, no impact estimate |
-| Reporting | FR-038 to FR-041 | Done; graph counts cover control flow only |
+| Reporting | FR-038 to FR-041 | Done |

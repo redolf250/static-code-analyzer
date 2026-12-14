@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstddef>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "scars/analysis/finding.hpp"
+#include "scars/ingest/file_discovery.hpp"
+#include "scars/metrics/function_metric.hpp"
+#include "scars/parse/parser.hpp"
+
+namespace scars::analysis {
+
+struct FileResult {
+    std::string path;     ///< Relative to the analysis root, UTF-8.
+    std::string failure;  ///< Non-empty if the file could not be read or analyzed.
+    parse::ParseResult parsed;  ///< The syntax tree is released after analysis.
+    std::vector<metrics::FunctionMetric> functions;
+    std::vector<Finding> findings;
+    std::size_t cfg_nodes = 0;
+    std::size_t cfg_edges = 0;
+    /// False for files that failed, have syntax errors or only declare types.
+    bool rules_applied = false;
+
+    bool clean() const { return failure.empty() && parsed.errors.empty(); }
+};
+
+struct Timings {
+    double discovery_ms = 0;
+    double read_ms = 0;
+    double parse_ms = 0;
+    double graph_ms = 0;  ///< Control flow graph construction.
+    double analysis_ms = 0;  ///< Semantic model, metrics and rules.
+    double total_ms = 0;
+};
+
+struct ProjectReport {
+    std::string project;
+    std::vector<FileResult> files;
+    std::vector<std::string> warnings;
+    Timings timings;
+
+    std::size_t files_parsed_cleanly() const;
+    std::size_t files_with_syntax_errors() const;
+    std::size_t files_failed() const;
+    std::size_t files_without_rules() const;
+    std::size_t syntax_errors() const;
+    std::size_t functions() const;
+    std::size_t classes() const;
+    std::size_t cfg_nodes() const;
+    std::size_t cfg_edges() const;
+
+    /// Findings at `minimum` severity or above, most important first.
+    std::vector<Finding> ranked_findings(Severity minimum = Severity::Informational) const;
+};
+
+struct Options {
+    std::vector<std::string> exclusions = ingest::default_exclusions();
+};
+
+/// Runs the pipeline over a file or directory. A failure in one file is
+/// recorded in its FileResult and does not stop the others.
+ProjectReport analyze(const std::filesystem::path& root, const Options& options = {});
+
+}  // namespace scars::analysis

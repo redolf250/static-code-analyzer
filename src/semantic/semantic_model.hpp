@@ -1,0 +1,53 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "parse/syntax_tree.hpp"
+
+namespace scars::semantic {
+
+enum class SymbolKind { Variable, Parameter, Import, Function, Class, Other };
+
+struct Symbol {
+    std::string name;
+    SymbolKind kind = SymbolKind::Other;
+    parse::Location location;
+    std::size_t scope = 0;    ///< 0 is the file's top-level scope.
+    std::size_t reads = 0;    ///< Includes type references and compound assignments.
+    std::size_t writes = 0;   ///< Plain assignments after the declaration.
+    bool exported = false;
+    bool ambient = false;       ///< Inside a `declare` block.
+    bool rest_sibling = false;  ///< Destructured next to `...rest`, to omit it.
+    bool documented = false;    ///< Import named in a `/** ... {X} */` comment.
+    bool captured = false;      ///< Accessed from a function nested in its owner.
+    const void* owner = nullptr;  ///< Node id of the function or program declaring it.
+};
+
+/// A runtime read or write of a symbol.
+struct Access {
+    std::uint32_t position;  ///< Start byte of the identifier.
+    std::uint32_t order;     ///< Sorts accesses of one expression by evaluation.
+    std::size_t symbol;
+    parse::Location location;
+    bool use;         ///< Reads the current value.
+    bool def;         ///< Stores a new value.
+    bool kills;       ///< A def that happens whenever the expression runs.
+    bool reportable;  ///< A plain assignment that could be removed if unread.
+};
+
+struct Model {
+    std::vector<Symbol> symbols;
+    std::vector<Access> accesses;  ///< Sorted by position.
+    /// Per scope: true where `eval` or `with` can reach names invisibly.
+    std::vector<bool> dynamic_scopes;
+    bool is_module = false;  ///< Uses import/export or CommonJS.
+    bool has_jsx = false;
+};
+
+/// Builds the lexical scopes of one file and resolves references to them.
+Model build(const parse::SyntaxTree& tree);
+
+}  // namespace scars::semantic

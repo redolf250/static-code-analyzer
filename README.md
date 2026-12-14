@@ -1,0 +1,90 @@
+# SCARS
+
+Static Code Analysis and Recommendation System for JavaScript and TypeScript,
+written in C++20. The requirements are in `writing-block (2).md`.
+
+## Build (Windows)
+
+Needs GCC, CMake 3.25+ and Ninja from MSYS2 UCRT64 on `PATH`. The first
+configure downloads the dependencies.
+
+```powershell
+cmake --preset windows-gcc
+cmake --build --preset windows-gcc
+ctest --preset windows-gcc
+```
+
+## Run
+
+```powershell
+.\build\windows-gcc\apps\scars\scars.exe analyze .\my-project
+.\build\windows-gcc\apps\scars\scars.exe analyze .\my-project --format json --output report.json
+```
+
+`node_modules`, `dist`, `build` and `.git` are skipped; add more with
+`--exclude <name>`. The exit code is 0 when the analysis completes (even if it
+finds syntax errors), 1 if it cannot run, and 2 for bad arguments.
+
+## Linux through Docker
+
+```powershell
+docker build -t scars .
+docker run --rm -v "${PWD}:/work" scars analyze /work
+```
+
+## Findings
+
+| Rule | Severity | Reports |
+|---|---|---|
+| `UNUSED_VARIABLE` | medium | Variables that are never read |
+| `UNUSED_IMPORT` | low | Imports that are never used, including in types, JSX and doc comments |
+| `UNREACHABLE_CODE` | medium | The first statement of each region that can never run |
+| `DEAD_ASSIGNMENT` | medium | Assigned values that nothing can read |
+| `HIGH_COMPLEXITY` | medium, high above 20 | Functions with cyclomatic complexity above 10 |
+
+`--severity <level>` keeps findings at that level or above, and `--metrics`
+lists the complexity of every function. A finding is `potential` rather than
+`confirmed` when `eval`, `with` or script globals could use the name.
+
+Known limits:
+
+- Rules are skipped for files with syntax errors and for `.d.ts` files.
+- Parameters, functions and classes are never reported as unused.
+- A variable that is only updated (`n++`, `n += 1`) counts as used.
+- Dead assignments are only reported for local variables that no nested function
+  touches. Assignments inside `try`, by destructuring, or of `null` or
+  `undefined` in a declaration are not reported.
+- Control flow does not split `&&` or `?:`, does not know that calls such as
+  `process.exit()` never return, and is not modelled past 1000 nested statements.
+
+## Layout
+
+```
+apps/scars/       command-line entry point
+include/scars/    public headers
+src/              library (scars_core)
+  core/ ingest/ parse/   files and syntax trees
+  semantic/              scopes and references
+  graph/ metrics/        control flow and complexity
+  analysis/ report/      pipeline, rules (analysis/rules/) and output
+tests/            unit tests and fixture project
+cmake/            dependencies and compiler warnings
+```
+
+To add a rule, derive from `Rule` in `src/analysis/rules/rule.hpp` and register
+it in `registry.cpp`.
+
+## Status
+
+| Area | Requirements | State |
+|---|---|---|
+| Source ingestion | FR-001 to FR-005 | Done |
+| Parsing | FR-006 to FR-010 | Done; FR-008 constructs are recognised internally, only functions and classes are counted |
+| Scopes and symbols | FR-011 to FR-014 | Scopes and references done (FR-012, FR-013); no separate intermediate representation or dependency extraction yet |
+| Control flow | FR-015 to FR-019 | Done, within the limits above |
+| Call graph | FR-020 to FR-024, FR-030 | Not started |
+| Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
+| Data-flow analyses | FR-031 | Live variables only; reaching definitions not started |
+| Redundant computation | FR-027 | Not started |
+| Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, severity filter; no filter by file or category, no impact estimate |
+| Reporting | FR-038 to FR-041 | Done; graph counts cover control flow only |

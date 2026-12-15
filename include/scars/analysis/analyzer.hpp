@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "scars/analysis/finding.hpp"
+#include "scars/graph/call_graph.hpp"
 #include "scars/ingest/file_discovery.hpp"
 #include "scars/metrics/function_metric.hpp"
 #include "scars/parse/parser.hpp"
@@ -30,7 +31,7 @@ struct Timings {
     double discovery_ms = 0;
     double read_ms = 0;
     double parse_ms = 0;
-    double graph_ms = 0;  ///< Control flow graph construction.
+    double graph_ms = 0;  ///< Control flow and call graph construction.
     double analysis_ms = 0;  ///< Semantic model, metrics and rules.
     double total_ms = 0;
 };
@@ -39,6 +40,7 @@ struct ProjectReport {
     std::string project;
     std::vector<FileResult> files;
     std::vector<std::string> warnings;
+    graph::CallGraph call_graph;
     Timings timings;
 
     std::size_t files_parsed_cleanly() const;

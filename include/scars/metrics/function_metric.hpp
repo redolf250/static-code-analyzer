@@ -11,6 +11,8 @@ struct FunctionMetric {
     std::string name;  ///< "(anonymous)" when no name can be derived.
     parse::Location location;
     std::size_t complexity = 1;  ///< Cyclomatic complexity.
+    std::size_t fan_in = 0;      ///< Distinct callers in the call graph.
+    std::size_t fan_out = 0;     ///< Distinct functions it calls.
 };
 
 }  // namespace scars::metrics

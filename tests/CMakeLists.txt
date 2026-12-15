@@ -9,7 +9,8 @@ add_executable(scars_tests
     unit/file_discovery_test.cpp
     unit/parser_test.cpp
     unit/analyzer_test.cpp
-    unit/rules_test.cpp)
+    unit/rules_test.cpp
+    unit/call_graph_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json

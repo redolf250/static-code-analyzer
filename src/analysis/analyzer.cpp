@@ -4,10 +4,13 @@
 #include <chrono>
 #include <exception>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_map>
 
 #include "analysis/rules/rule.hpp"
+#include "graph/call_summary.hpp"
 #include "metrics/complexity.hpp"
 #include "parse/syntax_tree.hpp"
 #include "scars/core/path_utils.hpp"
@@ -39,8 +42,8 @@ bool is_declaration_file(const fs::path& path) {
     return name.ends_with(".d.ts") || name.ends_with(".d.mts") || name.ends_with(".d.cts");
 }
 
-void apply_rules(const std::vector<std::unique_ptr<Rule>>& rules, FileResult& result,
-                 Timings& timings) {
+graph::FileSummary apply_rules(const std::vector<std::unique_ptr<Rule>>& rules,
+                               FileResult& result, Timings& timings) {
     auto step = Clock::now();
     const auto graphs = graph::build_control_flow(*result.parsed.tree);
     timings.graph_ms += milliseconds_since(step);
@@ -56,6 +59,78 @@ void apply_rules(const std::vector<std::unique_ptr<Rule>>& rules, FileResult& re
     for (const auto& rule : rules) rule->run(context, result.findings);
     timings.analysis_ms += milliseconds_since(step);
     result.rules_applied = true;
+
+    step = Clock::now();
+    graph::FileSummary summary =
+        graph::summarize(result.path, *result.parsed.tree, model, result.functions);
+    timings.graph_ms += milliseconds_since(step);
+    return summary;
+}
+
+/// "'a'", "'a' and 'b'", or the first few names of a longer list.
+std::string list_names(const graph::CallGraph& graph, const std::vector<std::size_t>& group) {
+    constexpr std::size_t shown = 4;
+    std::string text;
+    for (std::size_t i = 0; i < group.size() && i < shown; ++i) {
+        if (i > 0) text += i + 1 == group.size() ? " and " : ", ";
+        text += "'" + graph.nodes[group[i]].name + "'";
+    }
+    if (group.size() > shown) text += " and " + std::to_string(group.size() - shown) + " more";
+    return text;
+}
+
+/// Links the calls between files and reports what only the whole project shows.
+void analyze_calls(ProjectReport& report,
+                   const std::vector<std::optional<graph::FileSummary>>& summaries,
+                   const std::vector<std::string>& exclusions) {
+    std::vector<graph::ProjectFile> files;
+    std::unordered_map<std::string, FileResult*> by_path;
+    for (std::size_t i = 0; i < report.files.size(); ++i) {
+        files.push_back({report.files[i].path, summaries[i] ? &*summaries[i] : nullptr});
+        by_path.emplace(report.files[i].path, &report.files[i]);
+    }
+    graph::LinkedCalls linked = graph::link_calls(files, exclusions);
+    report.call_graph = std::move(linked.graph);
+    const graph::CallGraph& calls = report.call_graph;
+
+    std::vector<std::size_t> fan_in(calls.nodes.size(), 0);
+    std::vector<std::size_t> fan_out(calls.nodes.size(), 0);
+    for (const graph::CallEdge& edge : calls.edges) {
+        ++fan_out[edge.caller];
+        ++fan_in[edge.callee];
+    }
+    for (std::size_t i = 0; i < report.files.size(); ++i) {
+        if (!summaries[i]) continue;
+        std::vector<metrics::FunctionMetric>& functions = report.files[i].functions;
+        for (std::size_t f = 0; f < functions.size(); ++f) {
+            functions[f].fan_in = fan_in[linked.first_node[i] + f];
+            functions[f].fan_out = fan_out[linked.first_node[i] + f];
+        }
+    }
+
+    const auto groups = graph::recursive_groups(calls);
+    std::vector<std::size_t> group_of(calls.nodes.size(), groups.size());
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        for (const std::size_t node : groups[g]) group_of[node] = g;
+    }
+    std::vector<Confidence> confidence(groups.size(), Confidence::Confirmed);
+    for (const graph::CallEdge& edge : calls.edges) {
+        const std::size_t g = group_of[edge.caller];
+        if (g < groups.size() && g == group_of[edge.callee]) {
+            confidence[g] = std::min(confidence[g], edge.confidence);
+        }
+    }
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        const graph::CallNode& first = calls.nodes[groups[g].front()];
+        const std::string description =
+            groups[g].size() == 1
+                ? "Function " + list_names(calls, groups[g]) + " calls itself."
+                : "Functions " + list_names(calls, groups[g]) + " call each other recursively.";
+        by_path.at(first.file)->findings.push_back(
+            {"RECURSIVE_FUNCTION", first.file, first.location, Severity::Informational,
+             confidence[g], description,
+             "Make sure every path reaches a base case and the depth stays bounded."});
+    }
 }
 
 template <typename Predicate>
@@ -142,6 +217,7 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
     parse::Parser parser;
     const auto rules = default_rules();
     report.files.reserve(found.files.size());
+    std::vector<std::optional<graph::FileSummary>> summaries(found.files.size());
     for (const ingest::SourceFile& file : found.files) {
         FileResult result;
         result.path = to_utf8(file.relative);
@@ -156,7 +232,7 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
 
             // Error recovery yields unreliable scopes, so rules need valid syntax.
             if (result.parsed.errors.empty() && !is_declaration_file(file.relative)) {
-                apply_rules(rules, result, report.timings);
+                summaries[report.files.size()] = apply_rules(rules, result, report.timings);
             }
         } catch (const std::exception& error) {
             result.failure = error.what();
@@ -164,6 +240,10 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
         result.parsed.tree.reset();  // Keeps memory use independent of project size.
         report.files.push_back(std::move(result));
     }
+
+    const auto linking = Clock::now();
+    analyze_calls(report, summaries, options.exclusions);
+    report.timings.graph_ms += milliseconds_since(linking);
 
     report.timings.total_ms = milliseconds_since(started);
     return report;

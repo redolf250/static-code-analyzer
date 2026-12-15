@@ -10,6 +10,8 @@ add_library(scars_core STATIC
     analysis/rules/unreachable_code_rule.cpp
     analysis/rules/dead_assignment_rule.cpp
     graph/control_flow_graph.cpp
+    graph/call_summary.cpp
+    graph/call_linker.cpp
     semantic/semantic_model.cpp
     metrics/complexity.cpp
     report/json_report.cpp

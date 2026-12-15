@@ -35,10 +35,11 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
     if (!findings.empty()) out << '\n';
 
     if (options.metrics) {
-        out << "Cyclomatic complexity:\n";
+        out << "Functions (complexity, callers, callees):\n";
         for (const analysis::FileResult& file : report.files) {
             for (const metrics::FunctionMetric& function : file.functions) {
-                out << std::setw(5) << function.complexity << "  " << file.path << ':'
+                out << std::setw(5) << function.complexity << std::setw(5) << function.fan_in
+                    << std::setw(5) << function.fan_out << "  " << file.path << ':'
                     << function.location.line << "  " << function.name << '\n';
             }
         }
@@ -54,6 +55,10 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
         << "Classes:                  " << report.classes() << '\n'
         << "Control flow graph:       " << report.cfg_nodes() << " nodes, "
         << report.cfg_edges() << " edges\n"
+        << "Call graph:               " << report.call_graph.nodes.size() << " nodes, "
+        << report.call_graph.edges.size() << " edges\n"
+        << "Calls not linked:         " << report.call_graph.unresolved_calls()
+        << " unresolved, " << report.call_graph.external_calls << " external\n"
         << "Findings:                 " << findings.size();
     const std::size_t hidden = report.ranked_findings().size() - findings.size();
     if (hidden > 0) out << " (" << hidden << " below the severity filter)";

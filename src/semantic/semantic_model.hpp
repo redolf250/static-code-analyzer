@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "parse/syntax_tree.hpp"
@@ -41,6 +42,8 @@ struct Access {
 struct Model {
     std::vector<Symbol> symbols;
     std::vector<Access> accesses;  ///< Sorted by position.
+    /// Symbol declared by the identifier that starts at a byte offset.
+    std::unordered_map<std::uint32_t, std::size_t> declarations;
     /// Per scope: true where `eval` or `with` can reach names invisibly.
     std::vector<bool> dynamic_scopes;
     bool is_module = false;  ///< Uses import/export or CommonJS.

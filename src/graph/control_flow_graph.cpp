@@ -89,7 +89,7 @@ private:
     void evaluate(TSNode node) {
         if (ts_node_is_null(node)) return;
         graph_.blocks[current_].evaluations.push_back(
-            {ts_node_start_byte(node), ts_node_end_byte(node), try_depth_ > 0});
+            {ts_node_start_byte(node), ts_node_end_byte(node), try_depth_ > 0, node});
     }
 
     /// Routes a jump through the innermost `finally` it leaves, if any.

@@ -40,6 +40,7 @@ docker run --rm -v "${PWD}:/work" scars analyze /work
 | `UNUSED_IMPORT` | low | Imports that are never used, including in types, JSX and doc comments |
 | `UNREACHABLE_CODE` | medium | The first statement of each region that can never run |
 | `DEAD_ASSIGNMENT` | medium | Assigned values that nothing can read |
+| `REDUNDANT_COMPUTATION` | low | Arithmetic or comparison expressions already computed on every path, with nothing they use changed |
 | `HIGH_COMPLEXITY` | medium, high above 20 | Functions with cyclomatic complexity above 10 |
 | `RECURSIVE_FUNCTION` | informational | Functions that call themselves or each other |
 
@@ -55,6 +56,11 @@ Known limits:
 - Dead assignments are only reported for local variables that no nested function
   touches. Assignments inside `try`, by destructuring, or of `null` or
   `undefined` in a declaration are not reported.
+- Redundant computations are always `potential`: operand types are unknown, so an
+  object with `valueOf` could make two evaluations differ. Only expressions with
+  at least two operators on local variables and parameters are tracked. Calls,
+  member access, `this`, closures and variables assigned inside `try` are left
+  out. Only the outermost of a nest of repeated expressions is reported.
 - Control flow does not split `&&` or `?:`, does not know that calls such as
   `process.exit()` never return, and is not modelled past 1000 nested statements.
 
@@ -97,7 +103,7 @@ it in `registry.cpp`.
 | Control flow | FR-015 to FR-019 | Done, within the limits above |
 | Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above |
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
-| Data-flow analyses | FR-031 | Live variables only; reaching definitions not started |
-| Redundant computation | FR-027 | Not started |
+| Data-flow analyses | FR-031 | Live variables and available expressions; reaching definitions not started |
+| Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, severity filter; no filter by file or category, no impact estimate |
 | Reporting | FR-038 to FR-041 | Done |

@@ -258,6 +258,79 @@ TEST(UnreachableCode, TreatsImportsAndExportedFunctionsAsHoisted) {
     for (const auto& finding : result.findings) EXPECT_NE(finding.rule, "UNREACHABLE_CODE");
 }
 
+/// Lines of the redundant-computation findings. a, b and n are parameters.
+Lines repeated(const std::string& body) {
+    const auto result = analyze_source("export function f(a, b, n) {\n" + body + "\n}\n",
+                                       "input.js");
+    EXPECT_TRUE(result.rules_applied) << body;
+    Lines lines;
+    for (const auto& finding : result.findings) {
+        if (finding.rule == "REDUNDANT_COMPUTATION") lines.push_back(finding.location.line);
+    }
+    std::sort(lines.begin(), lines.end());
+    return lines;
+}
+
+TEST(RedundantComputation, FindsRepeatedExpressions) {
+    // The function body starts on line 2.
+    EXPECT_EQ(repeated("const x = a * b + n;\nconst y = a * b + n;\nreturn x + y;"), (Lines{3}));
+    EXPECT_EQ(repeated("if (a * b * n > 10) return a * b * n;\nreturn 0;"), (Lines{2}));
+    EXPECT_EQ(repeated("let t;\nif (n) { t = a * b + 1; } else { t = a * b + 1; }\n"
+                       "return t + (a * b + 1);"),
+              (Lines{4}));
+    EXPECT_EQ(repeated("for (let i = 0; i < n; i++) {\nuse(a * b * n);\nuse(a * b * n);\n}"),
+              (Lines{4}));
+    EXPECT_EQ(repeated("const k = a * b * n;\nfor (;;) {\nuse(a * b * n);\nif (k) break;\n}"),
+              (Lines{4}));
+}
+
+TEST(RedundantComputation, ReportsOnlyTheOutermostExpression) {
+    const auto result = analyze_source(
+        "export function f(a, b, n) {\nconst x = a * b * n + 1;\nconst y = a * b * n + 1;\n"
+        "return x + y;\n}\n",
+        "input.js");
+    std::vector<std::string> found;
+    for (const auto& finding : result.findings) {
+        if (finding.rule == "REDUNDANT_COMPUTATION") found.push_back(finding.description);
+    }
+    EXPECT_EQ(found, (std::vector<std::string>{
+                         "'a * b * n + 1' was already computed and nothing it uses has changed "
+                         "(first on line 2)."}));
+}
+
+TEST(RedundantComputation, StopsWhenAnOperandChanges) {
+    const Lines clean;
+    EXPECT_EQ(repeated("const x = a * b * n;\na = 2;\nconst y = a * b * n;\nreturn x + y;"), clean);
+    EXPECT_EQ(repeated("const x = a * b * n;\nn++;\nreturn x + a * b * n;"), clean);
+    EXPECT_EQ(repeated("let x = n;\nx = x * 2 * a;\nconst y = x * 2 * a;\nreturn y;"), clean);
+    EXPECT_EQ(repeated("const x = a * b * n;\ntry { a = 2; run(); } catch { use(a * b * n); }"),
+              clean);
+}
+
+TEST(RedundantComputation, NeedsTheSameValueOnEveryPath) {
+    const Lines clean;
+    EXPECT_EQ(repeated("let x = 0;\nif (n) { x = a * b * n; }\nreturn x + a * b * n;"), clean);
+    EXPECT_EQ(repeated("n && use(a * b * n);\nreturn a * b * n;"), clean);
+    EXPECT_EQ(repeated("return 1;\nconst x = a * b * n;\nconst y = a * b * n;"), clean);
+}
+
+TEST(RedundantComputation, LeavesOutWhatItCannotProve) {
+    const Lines clean;
+    EXPECT_EQ(repeated("const x = a * b;\nconst y = a * b;\nreturn x + y;"), clean);  // Small.
+    EXPECT_EQ(repeated("const x = a.b * n * 2;\nconst y = a.b * n * 2;\nreturn x + y;"), clean);
+    EXPECT_EQ(repeated("const x = f(a) * n * 2;\nconst y = f(a) * n * 2;\nreturn x + y;"), clean);
+    EXPECT_EQ(repeated("const g = () => a * b * n;\nreturn a * b * n + g();"), clean);
+    EXPECT_EQ(repeated("class K { v = a * b * n; }\nreturn a * b * n;"), clean);
+    EXPECT_EQ(repeated("const x = a * b * n;\n{ const a = 5; use(a * b * n); }\nreturn x;"), clean);
+}
+
+TEST(RedundantComputation, HandlesVeryLongExpressions) {
+    std::string chain = "n";
+    for (int i = 0; i < 50000; ++i) chain += " + n";
+    // Only the first stretch of each sum is small enough to track.
+    EXPECT_EQ(repeated("const x = " + chain + ";\nconst y = " + chain + ";"), (Lines{3}));
+}
+
 TEST(Complexity, CountsDecisionsPerFunction) {
     const auto result = analyze_source(
         "export function f(a, b) {\n"

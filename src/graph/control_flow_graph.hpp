@@ -17,6 +17,7 @@ struct Evaluation {
     std::uint32_t begin;
     std::uint32_t end;
     bool in_try;  ///< Inside a `try` that has a handler or `finally`.
+    TSNode node;
 };
 
 struct BasicBlock {

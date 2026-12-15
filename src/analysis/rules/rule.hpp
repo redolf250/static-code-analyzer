@@ -31,6 +31,7 @@ std::unique_ptr<Rule> make_unused_declaration_rule();
 std::unique_ptr<Rule> make_complexity_rule();
 std::unique_ptr<Rule> make_unreachable_code_rule();
 std::unique_ptr<Rule> make_dead_assignment_rule();
+std::unique_ptr<Rule> make_redundant_computation_rule();
 
 /// New rules are registered here.
 std::vector<std::unique_ptr<Rule>> default_rules();

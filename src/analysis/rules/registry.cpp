@@ -8,6 +8,7 @@ std::vector<std::unique_ptr<Rule>> default_rules() {
     rules.push_back(make_complexity_rule());
     rules.push_back(make_unreachable_code_rule());
     rules.push_back(make_dead_assignment_rule());
+    rules.push_back(make_redundant_computation_rule());
     return rules;
 }
 

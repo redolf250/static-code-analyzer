@@ -9,6 +9,7 @@ add_library(scars_core STATIC
     analysis/rules/complexity_rule.cpp
     analysis/rules/unreachable_code_rule.cpp
     analysis/rules/dead_assignment_rule.cpp
+    analysis/rules/redundant_computation_rule.cpp
     graph/control_flow_graph.cpp
     graph/call_summary.cpp
     graph/call_linker.cpp

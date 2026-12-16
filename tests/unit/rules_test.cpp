@@ -331,6 +331,65 @@ TEST(RedundantComputation, HandlesVeryLongExpressions) {
     EXPECT_EQ(repeated("const x = " + chain + ";\nconst y = " + chain + ";"), (Lines{3}));
 }
 
+/// "line severity" of each uninitialized-variable finding. a and n are parameters.
+Names uninitialized(const std::string& body, const std::string& name = "input.js") {
+    const auto result = analyze_source("export function f(a, n) {\n" + body + "\n}\n", name);
+    EXPECT_TRUE(result.rules_applied) << body;
+    Names found;
+    for (const auto& finding : result.findings) {
+        if (finding.rule != "UNINITIALIZED_VARIABLE") continue;
+        found.push_back(std::to_string(finding.location.line) + " " +
+                        std::string(scars::analysis::to_string(finding.severity)));
+    }
+    std::sort(found.begin(), found.end());
+    return found;
+}
+
+TEST(UninitializedVariable, FindsReadsBeforeDeclaration) {
+    // The function body starts on line 2.
+    EXPECT_EQ(uninitialized("use(x);\nlet x = 1;\nreturn x;"), (Names{"2 high"}));
+    EXPECT_EQ(uninitialized("let x = x + 1;\nreturn x;"), (Names{"2 high"}));
+    EXPECT_EQ(uninitialized("{ use(x); }\nlet x = 1;\nreturn x;"), (Names{"2 high"}));
+    EXPECT_EQ(uninitialized("switch (a) {\ncase 1: let x = 1; break;\ncase 2: use(x);\n}"),
+              (Names{"4 high"}));
+}
+
+TEST(UninitializedVariable, FindsValuesThatAreAlwaysUndefined) {
+    EXPECT_EQ(uninitialized("let x;\nreturn x;"), (Names{"3 medium"}));
+    EXPECT_EQ(uninitialized("use(y);\nvar y = 1;\nreturn y;"), (Names{"2 medium"}));
+    EXPECT_EQ(uninitialized("let c;\nc += 1;\nreturn c;"), (Names{"3 medium"}));
+}
+
+TEST(UninitializedVariable, ReportsEachVariableOnce) {
+    EXPECT_EQ(uninitialized("let x;\nuse(x);\nuse(x);"), (Names{"3 medium"}));
+}
+
+TEST(UninitializedVariable, IgnoresReadsThatMayBeAssigned) {
+    const Names clean;
+    EXPECT_EQ(uninitialized("let x;\nif (a) { x = 1; }\nreturn x;"), clean);
+    EXPECT_EQ(uninitialized("let x;\na && (x = 1);\nreturn x;"), clean);
+    EXPECT_EQ(uninitialized("let x;\nif (a) x = 1; else x = 2;\nreturn x;"), clean);
+    EXPECT_EQ(uninitialized("let x;\nswitch (a) { case 1: x = 1; break; default: x = 2; }\n"
+                            "return x;"),
+              clean);
+    EXPECT_EQ(uninitialized("let x;\nwhile (true) { x = n; if (x) break; }\nreturn x;"), clean);
+    EXPECT_EQ(uninitialized("let x;\nfor (let i = 0; i < n; i++) {\nif (i) use(x);\nx = i;\n}"),
+              clean);
+    EXPECT_EQ(uninitialized("var v = a;\nreturn v;"), clean);
+    EXPECT_EQ(uninitialized("for (const k in a) use(k);"), clean);
+}
+
+TEST(UninitializedVariable, IgnoresWhatItCannotFollow) {
+    const Names clean;
+    EXPECT_EQ(uninitialized("const g = () => x;\nlet x = 1;\nreturn g();"), clean);  // Closure.
+    EXPECT_EQ(uninitialized("return h();\nfunction h() { return 1; }"), clean);      // Hoisted.
+    EXPECT_EQ(uninitialized("let x;\ntry { x = f(); } catch { }\nreturn x;"), clean);
+    EXPECT_EQ(uninitialized("return 1;\nlet x;\nreturn x;"), clean);                 // Unreachable.
+    // Top-level `var` in a script is a global that other scripts can set.
+    const auto script = analyze_source("var g;\nuse(g);\n", "input.js");
+    for (const auto& finding : script.findings) EXPECT_NE(finding.rule, "UNINITIALIZED_VARIABLE");
+}
+
 TEST(Complexity, CountsDecisionsPerFunction) {
     const auto result = analyze_source(
         "export function f(a, b) {\n"

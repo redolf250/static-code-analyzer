@@ -253,7 +253,7 @@ private:
         if (parent == "variable_declarator" && field == "name") {
             const bool is_var = index >= 2 && path[index - 2].type == "variable_declaration";
             return declare(path, SymbolKind::Variable, is_var ? var_scope() : current_,
-                           rest_sibling);
+                           rest_sibling, is_var);
         }
         if ((parent == "required_parameter" || parent == "optional_parameter") &&
             field == "pattern") {
@@ -276,8 +276,9 @@ private:
         if (parent == "for_in_statement" && field == "left") {
             const TSNode kind = parse::child(path[index - 1].node, "kind");
             if (ts_node_is_null(kind)) return reference(path, name, true);
-            return declare(path, SymbolKind::Variable,
-                           tree_.text(kind) == "var" ? var_scope() : current_, rest_sibling);
+            const bool is_var = tree_.text(kind) == "var";
+            return declare(path, SymbolKind::Variable, is_var ? var_scope() : current_,
+                           rest_sibling, is_var);
         }
         reference(path, name, parent == "assignment_expression" && field == "left");
     }
@@ -288,7 +289,8 @@ private:
         return scope;
     }
 
-    void declare(const Path& path, SymbolKind kind, std::size_t scope, bool rest_sibling = false) {
+    void declare(const Path& path, SymbolKind kind, std::size_t scope, bool rest_sibling = false,
+                 bool function_scoped = false) {
         const std::string_view name = tree_.text(path.back().node);
         const auto [entry, inserted] = scopes_[scope].names.try_emplace(name, model_.symbols.size());
         if (inserted) {
@@ -299,6 +301,7 @@ private:
             symbol.scope = scope;
             symbol.ambient = ambient_ > 0;
             symbol.rest_sibling = rest_sibling;
+            symbol.function_scoped = function_scoped;
             model_.symbols.push_back(std::move(symbol));
         }
         model_.declarations.emplace(ts_node_start_byte(path.back().node), entry->second);
@@ -357,7 +360,11 @@ private:
             define = access(path, ts_node_end_byte(path.back().node));
         } else if (parent.type == "variable_declarator") {
             const TSNode value = parse::child(parent.node, "value");
-            if (ts_node_is_null(value)) return;
+            if (ts_node_is_null(value)) {
+                model_.symbols[symbol].uninitialized_declaration = true;
+                model_.symbols[symbol].declaration_end = ts_node_end_byte(parent.node);
+                return;
+            }
             define = access(path, ts_node_end_byte(parent.node));
             // Starting from null or undefined is a common, harmless habit.
             const std::string_view text = tree_.text(value);

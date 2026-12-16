@@ -24,6 +24,10 @@ struct Symbol {
     bool rest_sibling = false;  ///< Destructured next to `...rest`, to omit it.
     bool documented = false;    ///< Import named in a `/** ... {X} */` comment.
     bool captured = false;      ///< Accessed from a function nested in its owner.
+    bool function_scoped = false;  ///< Declared with `var`.
+    /// Declared without a value (`let x;`), which stores `undefined` at that point.
+    bool uninitialized_declaration = false;
+    std::uint32_t declaration_end = 0;  ///< End byte of such a declaration.
     const void* owner = nullptr;  ///< Node id of the function or program declaring it.
 };
 

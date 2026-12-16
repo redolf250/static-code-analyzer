@@ -10,6 +10,8 @@ add_library(scars_core STATIC
     analysis/rules/unreachable_code_rule.cpp
     analysis/rules/dead_assignment_rule.cpp
     analysis/rules/redundant_computation_rule.cpp
+    analysis/rules/uninitialized_variable_rule.cpp
+    analysis/reaching_definitions.cpp
     graph/control_flow_graph.cpp
     graph/call_summary.cpp
     graph/call_linker.cpp

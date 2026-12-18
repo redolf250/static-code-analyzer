@@ -360,6 +360,20 @@ TEST(UninitializedVariable, FindsValuesThatAreAlwaysUndefined) {
     EXPECT_EQ(uninitialized("let c;\nc += 1;\nreturn c;"), (Names{"3 medium"}));
 }
 
+TEST(UninitializedVariable, WorksInEveryFunctionOfAFile) {
+    const auto result = analyze_source(
+        "export function a() { let x; return x; }\n"
+        "export function b() { let y; return y; }\n"
+        "export function c() { let z = 1; return z; }\n",
+        "input.js");
+    std::vector<std::uint32_t> lines;
+    for (const auto& finding : result.findings) {
+        if (finding.rule == "UNINITIALIZED_VARIABLE") lines.push_back(finding.location.line);
+    }
+    std::sort(lines.begin(), lines.end());
+    EXPECT_EQ(lines, (std::vector<std::uint32_t>{1, 2}));
+}
+
 TEST(UninitializedVariable, ReportsEachVariableOnce) {
     EXPECT_EQ(uninitialized("let x;\nuse(x);\nuse(x);"), (Names{"3 medium"}));
 }

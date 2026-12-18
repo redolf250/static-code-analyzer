@@ -46,6 +46,9 @@ struct Access {
 struct Model {
     std::vector<Symbol> symbols;
     std::vector<Access> accesses;  ///< Sorted by position.
+    /// `let x;` declarations as (end byte, symbol), sorted, so a function need not
+    /// search every symbol in the file.
+    std::vector<std::pair<std::uint32_t, std::size_t>> bare_declarations;
     /// Symbol declared by the identifier that starts at a byte offset.
     std::unordered_map<std::uint32_t, std::size_t> declarations;
     /// Per scope: true where `eval` or `with` can reach names invisibly.

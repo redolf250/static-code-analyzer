@@ -360,6 +360,43 @@ TEST(UninitializedVariable, FindsValuesThatAreAlwaysUndefined) {
     EXPECT_EQ(uninitialized("let c;\nc += 1;\nreturn c;"), (Names{"3 medium"}));
 }
 
+TEST(UninitializedVariable, AllowsDefaultsThatReadEarlierNamesOfTheSamePattern) {
+    // Found on real code: `const { tag = 'x', boundary = tag + '-' } = options` is valid.
+    const Names clean;
+    EXPECT_EQ(uninitialized("const { x = 1, y = x + 1 } = o;\nreturn y;"), clean);
+    EXPECT_EQ(uninitialized("const { x, y = `${x}-t`, z = y } = o;\nreturn z;"), clean);
+    EXPECT_EQ(uninitialized("const [x = 1, y = x] = o;\nreturn y;"), clean);
+    EXPECT_EQ(uninitialized("const { p: { x = 1 }, y = x } = o;\nreturn y;"), clean);
+}
+
+TEST(UninitializedVariable, StillFindsRealErrorsInPatterns) {
+    // A default that reads a name declared later in the pattern, or a pattern that reads
+    // itself, really does throw.
+    EXPECT_EQ(uninitialized("const { x = y, y = 1 } = o;\nreturn x;"), (Names{"2 high"}));
+    EXPECT_EQ(uninitialized("const { x } = x;\nreturn x;"), (Names{"2 high"}));
+    EXPECT_EQ(uninitialized("const { x = x } = o;\nreturn x;"), (Names{"2 high"}));
+}
+
+TEST(UninitializedVariable, IgnoresNamesUsedOnlyInTypes) {
+    const Names clean;
+    EXPECT_EQ(uninitialized("const p = make({ ref: {} as { c: typeof q } });\n"
+                            "const q = make({});\nreturn [p, q];",
+                            "input.ts"),
+              clean);
+}
+
+TEST(UninitializedVariable, KeepsTypeOnlyUsesAsUsesForOtherRules) {
+    // `typeof q` needs the declaration of q, so q is used and its value is not dead.
+    const auto result = analyze_source(
+        "export function f() {\n  const q = make({});\n  type T = typeof q;\n  return null as T;\n}\n",
+        "input.ts");
+    for (const auto& finding : result.findings) {
+        EXPECT_NE(finding.rule, "DEAD_ASSIGNMENT");
+        EXPECT_NE(finding.rule, "UNUSED_VARIABLE");
+        EXPECT_NE(finding.rule, "UNINITIALIZED_VARIABLE");
+    }
+}
+
 TEST(UninitializedVariable, WorksInEveryFunctionOfAFile) {
     const auto result = analyze_source(
         "export function a() { let x; return x; }\n"

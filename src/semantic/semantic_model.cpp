@@ -31,6 +31,11 @@ struct Reference {
     bool deferred;                 ///< Runs later, as in a class field.
     std::optional<Access> use;     ///< Runtime read; its symbol is filled in later.
     std::optional<Access> define;  ///< Runtime write.
+    bool type_only;                ///< Inside a type, such as `typeof x`: erased at run time.
+    /// Span of the declarator whose destructuring pattern holds this read (0 if none).
+    std::uint32_t pattern_start;
+    std::uint32_t pattern_end;
+    std::uint32_t element_start;  ///< Start of the pattern element holding the read.
 };
 
 bool holds_var(std::string_view type) {
@@ -299,6 +304,7 @@ private:
             symbol.kind = kind;
             symbol.location = tree_.location(path.back().node);
             symbol.scope = scope;
+            symbol.declaration_start = ts_node_start_byte(path.back().node);
             symbol.ambient = ambient_ > 0;
             symbol.rest_sibling = rest_sibling;
             symbol.function_scoped = function_scoped;
@@ -313,12 +319,29 @@ private:
     Access access(const Path& path, std::uint32_t order) const {
         const TSNode node = path.back().node;
         return {ts_node_start_byte(node), order, 0, tree_.location(node), false, false, false,
-                false};
+                false, false};
     }
 
     void reference(const Path& path, std::string_view name, bool write, bool exports = false) {
         Reference ref{name,    current_,     write,       exports,
-                      deferred_.back() != 0, std::nullopt, std::nullopt};
+                      deferred_.back() != 0, std::nullopt, std::nullopt, false, 0, 0, 0};
+        for (std::size_t i = path.size() - 1; i > 0; --i) {
+            const std::string_view type = path[i].type;
+            if (type == "type_query" || type == "type_annotation" || type == "type_arguments" ||
+                type == "type_alias_declaration" || type == "interface_declaration") {
+                ref.type_only = true;
+            }
+            if (ref.element_start == 0 &&
+                (path[i - 1].type == "object_pattern" || path[i - 1].type == "array_pattern")) {
+                ref.element_start = ts_node_start_byte(path[i].node);
+            }
+            // `const { a, b = a } = value`: `a` is already initialized when `b`'s default runs.
+            if (ref.pattern_end == 0 && path[i - 1].type == "variable_declarator" &&
+                path[i].field == "name") {
+                ref.pattern_start = ts_node_start_byte(path[i - 1].node);
+                ref.pattern_end = ts_node_end_byte(path[i - 1].node);
+            }
+        }
         const std::uint32_t end = ts_node_end_byte(path.back().node);
 
         std::size_t index = path.size() - 1;
@@ -405,9 +428,15 @@ private:
                 if (ref.deferred || scopes_[owner_of(ref.scope)].node != symbol.owner) {
                     symbol.captured = true;
                 }
+                if (ref.use && ref.pattern_end != 0 && symbol.declaration_start >= ref.pattern_start &&
+                    symbol.declaration_start < ref.element_start) {
+                    // Declared in an earlier element of the same pattern, so it holds its value by now.
+                    ref.use->order = ref.pattern_end + 1;
+                }
                 for (std::optional<Access>* made : {&ref.use, &ref.define}) {
                     if (!*made) continue;
                     (*made)->symbol = found->second;
+                    (*made)->type_only = ref.type_only;
                     model_.accesses.push_back(**made);
                 }
                 break;

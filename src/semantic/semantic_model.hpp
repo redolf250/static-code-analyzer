@@ -28,6 +28,7 @@ struct Symbol {
     /// Declared without a value (`let x;`), which stores `undefined` at that point.
     bool uninitialized_declaration = false;
     std::uint32_t declaration_end = 0;  ///< End byte of such a declaration.
+    std::uint32_t declaration_start = 0;  ///< Start byte of the declaring identifier.
     const void* owner = nullptr;  ///< Node id of the function or program declaring it.
 };
 
@@ -41,6 +42,7 @@ struct Access {
     bool def;         ///< Stores a new value.
     bool kills;       ///< A def that happens whenever the expression runs.
     bool reportable;  ///< A plain assignment that could be removed if unread.
+    bool type_only;   ///< Read inside a type (`typeof x`): needs the declaration, not its value.
 };
 
 struct Model {

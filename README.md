@@ -58,7 +58,22 @@ Filters choose which findings are shown, and each can be repeated:
 A finding must pass every kind of filter, and match any one of the values given
 for `--category` or for `--file`. Unlike `--exclude`, which removes files before
 the call graph is linked, these only change what is reported; the JSON output
-records the active filters and how many findings they hid. `--metrics`
+records the active filters and how many findings they hid.
+
+`--sort severity|impact|file` chooses the order. The default, `severity`, lists
+higher severity first, then confirmed before potential, then source order. Each
+finding also carries an *estimated* impact (`estimated_impact` in the JSON, shown
+in the terminal with `--sort impact`):
+
+    score = rule weight x (1 + loops around it) x (1 + log2(1 + callers))
+
+The weight is 5 for an uninitialized variable, 3 for high complexity, 2 for
+redundant computation, unreachable code and dead assignments, and 1 for the rest.
+Loops are those inside the same function (`for`, `for...in/of`, `while`, `do`;
+callbacks such as `forEach` are not counted), and callers are the distinct
+callers of that function in the call graph. Below 2 is `low`, below 8 `medium`,
+and the rest `high`. It is a heuristic for ordering findings, not a measurement of
+run time. `--metrics`
 lists the complexity, callers and callees of every function. A finding is `potential` rather than
 `confirmed` when `eval`, `with` or script globals could use the name.
 
@@ -126,5 +141,5 @@ it in `registry.cpp`.
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
 | Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
-| Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file; no impact estimate |
+| Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file, estimated impact and `--sort` |
 | Reporting | FR-038 to FR-041 | Done |

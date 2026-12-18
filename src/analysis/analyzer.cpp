@@ -187,10 +187,16 @@ std::size_t ProjectReport::classes() const {
 }
 
 std::vector<Finding> ProjectReport::ranked_findings(Severity minimum) const {
+    FindingFilter filter;
+    filter.minimum_severity = minimum;
+    return ranked_findings(filter);
+}
+
+std::vector<Finding> ProjectReport::ranked_findings(const FindingFilter& filter) const {
     std::vector<Finding> result;
     for (const FileResult& file : files) {
         for (const Finding& finding : file.findings) {
-            if (finding.severity >= minimum) result.push_back(finding);
+            if (filter.matches(finding)) result.push_back(finding);
         }
     }
     // Higher severity and confidence first, then source order.

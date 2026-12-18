@@ -31,6 +31,17 @@ constexpr const char* usage =
     "  --exclude <name>          also skip this name or relative path (repeatable)\n"
     "  --severity <level>        show findings at this level or above: informational,\n"
     "                            low, medium, high, critical\n"
+    "  --category <name>         show only this category (dead-code, complexity,\n"
+    "                            performance, correctness, structure) or rule, such as\n"
+    "                            UNUSED_IMPORT (repeatable)\n"
+    "  --file <path>             show only findings in this file or directory, relative\n"
+    "                            to <path> above (repeatable)\n"
+    "\n"
+    "  --exclude drops files before the call graph is built, so calls into them are\n"
+    "  not linked. --severity, --category and --file only choose which findings are\n"
+    "  shown. Findings that pass every option are shown; a finding must match one of\n"
+    "  the values given for --category and one for --file.\n"
+    "\n"
     "  --metrics                 include each function's complexity, callers and callees\n"
     "  --help                    show this help\n";
 
@@ -72,7 +83,16 @@ Arguments parse_arguments(const std::vector<fs::path>& args) {
         } else if (arg == "--severity") {
             const auto level = scars::analysis::parse_severity(value().string());
             if (!level) throw UsageError("unknown severity level");
-            result.report.minimum_severity = *level;
+            result.report.filter.minimum_severity = *level;
+        } else if (arg == "--category") {
+            const std::string name = value().string();
+            if (!scars::analysis::is_known_category_or_rule(name)) {
+                throw UsageError("unknown category or rule: " + name);
+            }
+            result.report.filter.categories.push_back(name);
+        } else if (arg == "--file") {
+            const std::u8string name = value().generic_u8string();
+            result.report.filter.files.emplace_back(name.begin(), name.end());
         } else if (arg == "--metrics") {
             result.report.metrics = true;
         } else if (arg.native().starts_with('-')) {

@@ -45,7 +45,20 @@ docker run --rm -v "${PWD}:/work" scars analyze /work
 | `HIGH_COMPLEXITY` | medium, high above 20 | Functions with cyclomatic complexity above 10 |
 | `RECURSIVE_FUNCTION` | informational | Functions that call themselves or each other |
 
-`--severity <level>` keeps findings at that level or above, and `--metrics`
+Every rule belongs to a category: `dead-code` (unused variable and import,
+unreachable code, dead assignment), `complexity`, `performance` (redundant
+computation), `correctness` (uninitialized variable) and `structure` (recursion).
+
+Filters choose which findings are shown, and each can be repeated:
+
+- `--severity <level>` keeps findings at that level or above.
+- `--category <name>` keeps a category, or a single rule such as `UNUSED_IMPORT`.
+- `--file <path>` keeps findings in a file or directory, relative to the analyzed path.
+
+A finding must pass every kind of filter, and match any one of the values given
+for `--category` or for `--file`. Unlike `--exclude`, which removes files before
+the call graph is linked, these only change what is reported; the JSON output
+records the active filters and how many findings they hid. `--metrics`
 lists the complexity, callers and callees of every function. A finding is `potential` rather than
 `confirmed` when `eval`, `with` or script globals could use the name.
 
@@ -113,5 +126,5 @@ it in `registry.cpp`.
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
 | Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
-| Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, severity filter; no filter by file or category, no impact estimate |
+| Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file; no impact estimate |
 | Reporting | FR-038 to FR-041 | Done |

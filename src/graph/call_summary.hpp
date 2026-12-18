@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "graph/module_aliases.hpp"
 #include "parse/syntax_tree.hpp"
 #include "scars/graph/call_graph.hpp"
 #include "scars/metrics/function_metric.hpp"
@@ -28,11 +29,18 @@ struct Export {
     std::optional<Import> from;  ///< Re-export.
 };
 
+/// What a class offers to callers.
+struct ClassInfo {
+    std::optional<std::size_t> constructor;                ///< Function index.
+    std::unordered_map<std::string, std::size_t> statics;  ///< Static methods by name.
+};
+
 struct CallSite {
     enum class Kind {
         Function,    ///< A function of this file, known directly.
         Symbol,      ///< A name bound in this file.
         Member,      ///< `symbol.member()`.
+        Construct,   ///< `new symbol()`, or `new symbol.member()` with `member` set.
         External,    ///< A global.
         Unresolved,  ///< `reason` says why.
     };
@@ -49,6 +57,7 @@ struct FileSummary {
     std::vector<CallNode> functions;  ///< In the order of metrics::measure.
     std::vector<CallSite> calls;
     std::unordered_map<std::size_t, std::size_t> symbol_functions;
+    std::unordered_map<std::size_t, ClassInfo> classes;  ///< By the symbol of the class.
     std::unordered_map<std::size_t, Import> imports;  ///< By local symbol.
     std::unordered_map<std::string, Export> exports;
     std::vector<std::string> star_exports;  ///< `export * from "..."`.
@@ -72,7 +81,8 @@ struct LinkedCalls {
 
 /// Resolves imports between the files and connects callers to callees.
 LinkedCalls link_calls(const std::vector<ProjectFile>& files,
-                       const std::vector<std::string>& excluded_names);
+                       const std::vector<std::string>& excluded_names,
+                       const std::optional<ModuleAliases>& aliases = std::nullopt);
 
 /// Groups of nodes that call each other, including a node that calls itself.
 /// Each group is sorted; the groups are in order of their first node.

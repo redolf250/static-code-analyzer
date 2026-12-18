@@ -45,6 +45,7 @@ constexpr const char* usage =
     "  --sort <order>            list findings by severity (default), impact (estimated\n"
     "                            from the rule, loops around it and callers of its\n"
     "                            function) or file\n"
+    "  --calls                   list the callers and callees of every function\n"
     "  --metrics                 include each function's complexity, callers and callees\n"
     "  --help                    show this help\n";
 
@@ -107,6 +108,8 @@ Arguments parse_arguments(const std::vector<fs::path>& args) {
             } else {
                 throw UsageError("--sort must be 'severity', 'impact' or 'file'");
             }
+        } else if (arg == "--calls") {
+            result.report.calls = true;
         } else if (arg == "--metrics") {
             result.report.metrics = true;
         } else if (arg.native().starts_with('-')) {

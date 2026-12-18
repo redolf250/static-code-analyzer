@@ -13,6 +13,7 @@ add_library(scars_core STATIC
     analysis/rules/uninitialized_variable_rule.cpp
     analysis/reaching_definitions.cpp
     analysis/impact.cpp
+    graph/module_aliases.cpp
     graph/control_flow_graph.cpp
     graph/call_summary.cpp
     graph/call_linker.cpp

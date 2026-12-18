@@ -36,6 +36,8 @@ struct CallGraph {
     /// Call sites that could not be linked to a function, counted by reason.
     std::map<std::string, std::size_t> unresolved;
     std::size_t external_calls = 0;  ///< Calls to globals and packages.
+    /// `new` on a class without a constructor: nothing to link to.
+    std::size_t implicit_constructor_calls = 0;
     std::vector<DynamicImport> dynamic_imports;  ///< Target unknown until run time.
 
     std::size_t unresolved_calls() const {

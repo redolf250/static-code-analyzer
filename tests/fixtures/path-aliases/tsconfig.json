@@ -1,0 +1,14 @@
+{
+  // Comments and trailing commas are allowed in tsconfig files.
+  "compilerOptions": {
+    "target": "es2020",
+    "baseUrl": "./src",
+    /* A string below contains "/*" and must not start a comment. */
+    "paths": {
+      "@lib/*": ["lib/*"],
+      "@shared/*": ["../shared/*"],
+      "@format": ["../shared/format"],
+      "@/*": ["./*"],
+    },
+  },
+}

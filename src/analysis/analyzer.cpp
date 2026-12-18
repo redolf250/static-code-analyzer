@@ -12,6 +12,7 @@
 #include "analysis/impact.hpp"
 #include "analysis/rules/rule.hpp"
 #include "graph/call_summary.hpp"
+#include "graph/module_aliases.hpp"
 #include "metrics/complexity.hpp"
 #include "parse/syntax_tree.hpp"
 #include "scars/core/path_utils.hpp"
@@ -84,14 +85,15 @@ std::string list_names(const graph::CallGraph& graph, const std::vector<std::siz
 /// Links the calls between files and reports what only the whole project shows.
 void analyze_calls(ProjectReport& report,
                    const std::vector<std::optional<graph::FileSummary>>& summaries,
-                   const std::vector<std::string>& exclusions) {
+                   const std::vector<std::string>& exclusions,
+                   const std::optional<graph::ModuleAliases>& aliases) {
     std::vector<graph::ProjectFile> files;
     std::unordered_map<std::string, FileResult*> by_path;
     for (std::size_t i = 0; i < report.files.size(); ++i) {
         files.push_back({report.files[i].path, summaries[i] ? &*summaries[i] : nullptr});
         by_path.emplace(report.files[i].path, &report.files[i]);
     }
-    graph::LinkedCalls linked = graph::link_calls(files, exclusions);
+    graph::LinkedCalls linked = graph::link_calls(files, exclusions, aliases);
     report.call_graph = std::move(linked.graph);
     const graph::CallGraph& calls = report.call_graph;
 
@@ -242,6 +244,16 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
     if (!absolute.has_filename()) absolute = absolute.parent_path();
     report.project = to_utf8(absolute.filename());
 
+    // Path aliases come from a tsconfig.json at the root of a project.
+    std::optional<graph::ModuleAliases> aliases;
+    std::error_code directory_error;
+    if (fs::is_directory(root, directory_error)) {
+        aliases = graph::read_module_aliases(root, report.warnings);
+        if (aliases) {
+            report.module_aliases = {true, aliases->paths.size(), aliases->base_url};
+        }
+    }
+
     parse::Parser parser;
     const auto rules = default_rules();
     report.files.reserve(found.files.size());
@@ -270,7 +282,7 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
     }
 
     const auto linking = Clock::now();
-    analyze_calls(report, summaries, options.exclusions);
+    analyze_calls(report, summaries, options.exclusions, aliases);
     report.timings.graph_ms += milliseconds_since(linking);
 
     const auto estimating = Clock::now();

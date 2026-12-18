@@ -150,22 +150,15 @@ private:
 
     /// `let x;` is a definition of `undefined` at that point.
     void collect_declarations(std::size_t b) {
-        if (!declarations_ready_) {
-            for (std::size_t s = 0; s < model_.symbols.size(); ++s) {
-                const semantic::Symbol& symbol = model_.symbols[s];
-                if (symbol.uninitialized_declaration && !symbol.function_scoped &&
-                    candidate(symbol) && !excluded_.contains(s)) {
-                    declarations_.emplace_back(symbol.declaration_end, s);
-                }
-            }
-            std::sort(declarations_.begin(), declarations_.end());
-            declarations_ready_ = true;
-        }
+        const auto& declarations = model_.bare_declarations;
         for (const graph::Evaluation& evaluation : graph_.blocks[b].evaluations) {
-            auto it = std::lower_bound(declarations_.begin(), declarations_.end(),
+            auto it = std::lower_bound(declarations.begin(), declarations.end(),
                                        std::make_pair(evaluation.begin, std::size_t{0}));
-            for (; it != declarations_.end() && it->first <= evaluation.end; ++it) {
+            for (; it != declarations.end() && it->first <= evaluation.end; ++it) {
                 if (it->first < evaluation.begin) continue;
+                if (!candidate(model_.symbols[it->second]) || excluded_.contains(it->second)) {
+                    continue;
+                }
                 pseudo_bit(it->second);
                 events_[b].push_back({it->first, Event::Kind::Define, it->second,
                                       undefined_bit(it->second), true, {}});
@@ -204,8 +197,6 @@ private:
     std::unordered_map<std::size_t, std::size_t> pseudo_;
     std::unordered_map<std::size_t, std::size_t> undefined_;
     std::unordered_map<std::size_t, std::size_t> entry_bit_;
-    std::vector<std::pair<std::uint32_t, std::size_t>> declarations_;
-    bool declarations_ready_ = false;
 };
 
 }  // namespace

@@ -419,6 +419,13 @@ private:
         }
         std::stable_sort(model_.accesses.begin(), model_.accesses.end(),
                          [](const Access& a, const Access& b) { return a.position < b.position; });
+        for (std::size_t s = 0; s < model_.symbols.size(); ++s) {
+            const Symbol& symbol = model_.symbols[s];
+            if (symbol.uninitialized_declaration && !symbol.function_scoped) {
+                model_.bare_declarations.emplace_back(symbol.declaration_end, s);
+            }
+        }
+        std::sort(model_.bare_declarations.begin(), model_.bare_declarations.end());
     }
 
     const parse::SyntaxTree& tree_;

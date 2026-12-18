@@ -8,7 +8,7 @@
 namespace scars::report {
 
 struct ReportOptions {
-    analysis::Severity minimum_severity = analysis::Severity::Informational;
+    analysis::FindingFilter filter;
     bool metrics = false;  ///< Include the complexity of every function.
 };
 

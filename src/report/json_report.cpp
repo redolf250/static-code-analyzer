@@ -8,11 +8,12 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
     using Json = nlohmann::ordered_json;
 
     Json findings = Json::array();
-    for (const analysis::Finding& finding : report.ranked_findings(options.minimum_severity)) {
+    for (const analysis::Finding& finding : report.ranked_findings(options.filter)) {
         findings.push_back({{"rule", finding.rule},
                             {"file", finding.file},
                             {"line", finding.location.line},
                             {"column", finding.location.column},
+                            {"category", analysis::category_of(finding.rule)},
                             {"severity", analysis::to_string(finding.severity)},
                             {"confidence", analysis::to_string(finding.confidence)},
                             {"description", finding.description},
@@ -99,6 +100,12 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
           {"analysis", report.timings.analysis_ms},
           {"total", report.timings.total_ms}}}};
     if (options.metrics) document["metrics"] = metrics;
+    if (options.filter.active()) {
+        document["filters"] = {{"severity", analysis::to_string(options.filter.minimum_severity)},
+                               {"categories", options.filter.categories},
+                               {"files", options.filter.files},
+                               {"findings_before_filtering", report.ranked_findings().size()}};
+    }
 
     // Replace invalid UTF-8 (possible in file names on Linux) instead of throwing.
     return document.dump(2, ' ', false, Json::error_handler_t::replace);

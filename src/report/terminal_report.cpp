@@ -24,7 +24,7 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
         out << '\n';
     }
 
-    const auto findings = report.ranked_findings(options.minimum_severity);
+    const auto findings = report.ranked_findings(options.filter);
     for (const analysis::Finding& finding : findings) {
         out << finding.file << ':' << finding.location.line << ':' << finding.location.column
             << ": [" << analysis::to_string(finding.severity) << "] " << finding.rule << ": "
@@ -61,7 +61,7 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
         << " unresolved, " << report.call_graph.external_calls << " external\n"
         << "Findings:                 " << findings.size();
     const std::size_t hidden = report.ranked_findings().size() - findings.size();
-    if (hidden > 0) out << " (" << hidden << " below the severity filter)";
+    if (hidden > 0) out << " (" << hidden << " hidden by filters)";
     out << "\nRules skipped for:        " << report.files_without_rules() << " file(s)\n"
         << std::fixed << std::setprecision(1)
         << "Time (ms):                " << report.timings.total_ms << " (discovery "

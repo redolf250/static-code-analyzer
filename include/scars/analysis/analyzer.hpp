@@ -53,6 +53,8 @@ struct ProjectReport {
     std::size_t cfg_nodes() const;
     std::size_t cfg_edges() const;
 
+    /// Findings that pass the filter, most important first.
+    std::vector<Finding> ranked_findings(const FindingFilter& filter) const;
     /// Findings at `minimum` severity or above, most important first.
     std::vector<Finding> ranked_findings(Severity minimum = Severity::Informational) const;
 };

@@ -135,6 +135,10 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
         << "Time (ms):                " << report.timings.total_ms << " (discovery "
         << report.timings.discovery_ms << ", read " << report.timings.read_ms << ", parse "
         << report.timings.parse_ms << ", graph " << report.timings.graph_ms << ", analysis " << report.timings.analysis_ms << ")\n";
+    if (report.timings.peak_memory_bytes > 0) {
+        out << "Peak memory (MiB):        "
+            << static_cast<double>(report.timings.peak_memory_bytes) / (1024.0 * 1024.0) << '\n';
+    }
 }
 
 }  // namespace scars::report

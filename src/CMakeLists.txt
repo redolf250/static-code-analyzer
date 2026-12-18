@@ -1,5 +1,6 @@
 add_library(scars_core STATIC
     core/path_utils.cpp
+    core/process_memory.cpp
     ingest/file_discovery.cpp
     parse/parser.cpp
     analysis/analyzer.cpp
@@ -34,4 +35,7 @@ target_link_libraries(scars_core PRIVATE
     grammar_typescript
     grammar_tsx
     nlohmann_json::nlohmann_json)
+if(WIN32)
+    target_link_libraries(scars_core PRIVATE psapi)  # Peak memory use.
+endif()
 scars_set_warnings(scars_core)

@@ -43,6 +43,9 @@ struct Timings {
     double graph_ms = 0;  ///< Control flow and call graph construction.
     double analysis_ms = 0;  ///< Semantic model, metrics and rules.
     double total_ms = 0;
+    /// Most physical memory the process had used by the end of the analysis, in
+    /// bytes; 0 if unknown. Not a time, but measured for the same run.
+    std::size_t peak_memory_bytes = 0;
 };
 
 /// How the on-disk cache of per-file results was used, if one was given.

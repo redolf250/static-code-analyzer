@@ -5,7 +5,9 @@ scars_set_warnings(scars)
 if(MINGW)
     # Lets scars.exe run without the MSYS2 runtime DLLs on PATH.
     target_link_options(scars PRIVATE -static)
-    target_link_libraries(scars PRIVATE shell32)
+endif()
+if(WIN32)
+    target_link_libraries(scars PRIVATE shell32)  # CommandLineToArgvW
 endif()
 
 install(TARGETS scars)

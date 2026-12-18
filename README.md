@@ -155,6 +155,35 @@ followed through relative imports, re-exports and `require`.
 - `--calls` lists the callers and callees of every function (FR-030), in the
   terminal and as `call_graph.dependencies` in the JSON.
 
+## Benchmarks
+
+The benchmarks use Google Benchmark and are off by default. Build them as
+Release in their own folder:
+
+```powershell
+cmake --preset windows-gcc-benchmarks
+cmake --build --preset windows-gcc-benchmarks
+.\build\windows-gcc-benchmarks\benchmarks\scars_benchmarks.exe
+```
+
+They time each stage (parsing, control flow, semantic model, metrics, every
+rule, call summaries, linking, and the whole analysis with and without a warm
+cache) on generated code at several sizes, and fit the growth with `BigO`.
+`--benchmark_filter=BM_Rule/` selects one family.
+
+`benchmarks/scaling.py` measures the real executable on generated projects of
+growing size and reports the median of several warm runs per stage, the peak
+memory, and the scaling exponent (about 1 means time grows in step with size).
+It records the machine, compiler, build type and git commit with the results:
+
+```powershell
+python benchmarks\scaling.py build\windows-gcc\apps\scars\scars.exe --output results.json
+```
+
+Every report also carries the peak memory of the process
+(`resources.peak_memory_bytes`). It is a high-water mark, so it covers all work
+done so far in that process.
+
 ## Incremental analysis
 
 `--cache <folder>` keeps what is worked out about each file (syntax errors,
@@ -207,6 +236,7 @@ it in `registry.cpp`.
 | Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
 | Build on Windows with GCC | NFR-012 | Built and tested; MSVC preset and Docker image written but unverified |
+| Performance measurement | NFR-004, section 8.4 | Per-stage times and peak memory in every report; benchmarks and a scaling script |
 | Incremental analysis | NFR-002, NFR-003 | `--cache` reuses per-file results; the call graph is relinked every run |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file, estimated impact and `--sort` |
 | Reporting | FR-038 to FR-041 | Done |

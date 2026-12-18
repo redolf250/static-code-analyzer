@@ -16,7 +16,8 @@ add_executable(scars_tests
     unit/impact_test.cpp
     unit/constructs_test.cpp
     unit/call_graph_classes_test.cpp
-    unit/cache_test.cpp)
+    unit/cache_test.cpp
+    unit/process_memory_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json

@@ -98,7 +98,6 @@ public:
         if (columns_.empty()) return;
 
         // Tell each symbol which tracked expressions its assignment invalidates.
-        killed_by_.resize(file_.model.symbols.size());
         for (const auto& [expr, column] : columns_) {
             for (const std::size_t symbol : interner_[expr].symbols) {
                 killed_by_[symbol].push_back(column);
@@ -295,8 +294,9 @@ private:
     void replay(std::size_t block, Bitset& set, OnRedundant&& on_redundant) const {
         for (const Event& event : events_[block]) {
             if (event.kind == Event::Kind::Define) {
-                if (event.symbol >= killed_by_.size()) continue;
-                for (const std::size_t column : killed_by_[event.symbol]) graph::erase(set, column);
+                const auto killed = killed_by_.find(event.symbol);
+                if (killed == killed_by_.end()) continue;
+                for (const std::size_t column : killed->second) graph::erase(set, column);
                 continue;
             }
             const std::size_t column = columns_.at(event.expr);
@@ -341,7 +341,8 @@ private:
     std::unordered_set<std::size_t> tainted_;
     std::vector<std::vector<Event>> events_;
     std::unordered_map<std::uint32_t, std::size_t> columns_;  // Expression to bit.
-    std::vector<std::vector<std::size_t>> killed_by_;
+    // Only the symbols this function uses, so the cost does not grow with the file.
+    std::unordered_map<std::size_t, std::vector<std::size_t>> killed_by_;
 };
 
 class RedundantComputationRule final : public Rule {

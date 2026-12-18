@@ -162,6 +162,7 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
                              {"damaged", report.cache.damaged},
                              {"stored", report.cache.stored}};
     }
+    document["resources"] = {{"peak_memory_bytes", report.timings.peak_memory_bytes}};
     document["sorted_by"] = options.order == analysis::FindingOrder::Impact ? "impact"
                             : options.order == analysis::FindingOrder::File   ? "file"
                                                                               : "severity";

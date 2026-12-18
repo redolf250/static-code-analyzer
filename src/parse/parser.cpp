@@ -61,19 +61,25 @@ void inspect(const SyntaxTree& tree, ParseResult& result) {
 
 }  // namespace
 
-Location SyntaxTree::location(TSNode node) const {
-    const TSPoint point = ts_node_start_point(node);
-    const std::size_t start = ts_node_start_byte(node);
-    if (point.row != row_ || start < byte_) {
-        row_ = point.row;
-        byte_ = start - point.column;
-        column_ = 1;
+Location SyntaxTree::locate(Memo& memo, TSPoint point, std::size_t byte) const {
+    if (point.row != memo.row || byte < memo.byte) {
+        memo.row = point.row;
+        memo.byte = byte - point.column;
+        memo.column = 1;
     }
-    for (; byte_ < start && byte_ < source_.size(); ++byte_) {
+    for (; memo.byte < byte && memo.byte < source_.size(); ++memo.byte) {
         // Skip UTF-8 continuation bytes.
-        if ((static_cast<unsigned char>(source_[byte_]) & 0xC0) != 0x80) ++column_;
+        if ((static_cast<unsigned char>(source_[memo.byte]) & 0xC0) != 0x80) ++memo.column;
     }
-    return {point.row + 1, column_};
+    return {point.row + 1, memo.column};
+}
+
+Location SyntaxTree::location(TSNode node) const {
+    return locate(start_, ts_node_start_point(node), ts_node_start_byte(node));
+}
+
+Location SyntaxTree::end_location(TSNode node) const {
+    return locate(end_, ts_node_end_point(node), ts_node_end_byte(node));
 }
 
 void Parser::Deleter::operator()(TSParser* parser) const noexcept { ts_parser_delete(parser); }

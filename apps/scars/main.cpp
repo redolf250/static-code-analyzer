@@ -42,6 +42,9 @@ constexpr const char* usage =
     "  shown. Findings that pass every option are shown; a finding must match one of\n"
     "  the values given for --category and one for --file.\n"
     "\n"
+    "  --sort <order>            list findings by severity (default), impact (estimated\n"
+    "                            from the rule, loops around it and callers of its\n"
+    "                            function) or file\n"
     "  --metrics                 include each function's complexity, callers and callees\n"
     "  --help                    show this help\n";
 
@@ -93,6 +96,17 @@ Arguments parse_arguments(const std::vector<fs::path>& args) {
         } else if (arg == "--file") {
             const std::u8string name = value().generic_u8string();
             result.report.filter.files.emplace_back(name.begin(), name.end());
+        } else if (arg == "--sort") {
+            const std::string order = value().string();
+            if (order == "severity") {
+                result.report.order = scars::analysis::FindingOrder::Severity;
+            } else if (order == "impact") {
+                result.report.order = scars::analysis::FindingOrder::Impact;
+            } else if (order == "file") {
+                result.report.order = scars::analysis::FindingOrder::File;
+            } else {
+                throw UsageError("--sort must be 'severity', 'impact' or 'file'");
+            }
         } else if (arg == "--metrics") {
             result.report.metrics = true;
         } else if (arg.native().starts_with('-')) {

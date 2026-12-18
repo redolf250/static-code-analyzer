@@ -8,7 +8,7 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
     using Json = nlohmann::ordered_json;
 
     Json findings = Json::array();
-    for (const analysis::Finding& finding : report.ranked_findings(options.filter)) {
+    for (const analysis::Finding& finding : report.ranked_findings(options.filter, options.order)) {
         findings.push_back({{"rule", finding.rule},
                             {"file", finding.file},
                             {"line", finding.location.line},
@@ -17,7 +17,12 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
                             {"severity", analysis::to_string(finding.severity)},
                             {"confidence", analysis::to_string(finding.confidence)},
                             {"description", finding.description},
-                            {"suggestion", finding.suggestion}});
+                            {"suggestion", finding.suggestion},
+                            {"estimated_impact",
+                             {{"level", analysis::impact_level(finding.impact.score)},
+                              {"score", finding.impact.score},
+                              {"loop_depth", finding.impact.loop_depth},
+                              {"callers", finding.impact.callers}}}});
     }
 
     Json errors = Json::array();
@@ -100,6 +105,9 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
           {"analysis", report.timings.analysis_ms},
           {"total", report.timings.total_ms}}}};
     if (options.metrics) document["metrics"] = metrics;
+    document["sorted_by"] = options.order == analysis::FindingOrder::Impact ? "impact"
+                            : options.order == analysis::FindingOrder::File   ? "file"
+                                                                              : "severity";
     if (options.filter.active()) {
         document["filters"] = {{"severity", analysis::to_string(options.filter.minimum_severity)},
                                {"categories", options.filter.categories},

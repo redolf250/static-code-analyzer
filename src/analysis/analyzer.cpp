@@ -9,6 +9,7 @@
 #include <tuple>
 #include <unordered_map>
 
+#include "analysis/impact.hpp"
 #include "analysis/rules/rule.hpp"
 #include "graph/call_summary.hpp"
 #include "metrics/complexity.hpp"
@@ -51,6 +52,7 @@ graph::FileSummary apply_rules(const std::vector<std::unique_ptr<Rule>>& rules,
     step = Clock::now();
     const semantic::Model model = semantic::build(*result.parsed.tree);
     result.functions = metrics::measure(*result.parsed.tree);
+    result.loops = metrics::find_loops(*result.parsed.tree);
     for (const graph::ControlFlowGraph& graph : graphs) {
         result.cfg_nodes += graph.node_count();
         result.cfg_edges += graph.edge_count();
@@ -192,18 +194,32 @@ std::vector<Finding> ProjectReport::ranked_findings(Severity minimum) const {
     return ranked_findings(filter);
 }
 
-std::vector<Finding> ProjectReport::ranked_findings(const FindingFilter& filter) const {
+std::vector<Finding> ProjectReport::ranked_findings(const FindingFilter& filter,
+                                                    FindingOrder order) const {
     std::vector<Finding> result;
     for (const FileResult& file : files) {
         for (const Finding& finding : file.findings) {
             if (filter.matches(finding)) result.push_back(finding);
         }
     }
-    // Higher severity and confidence first, then source order.
-    std::stable_sort(result.begin(), result.end(), [](const Finding& a, const Finding& b) {
+    const auto by_severity = [](const Finding& a, const Finding& b) {
         return std::tie(b.severity, b.confidence, a.file, a.location.line, a.location.column) <
                std::tie(a.severity, a.confidence, b.file, b.location.line, b.location.column);
-    });
+    };
+    if (order == FindingOrder::File) {
+        std::stable_sort(result.begin(), result.end(), [](const Finding& a, const Finding& b) {
+            return std::tie(a.file, a.location.line, a.location.column, b.severity) <
+                   std::tie(b.file, b.location.line, b.location.column, a.severity);
+        });
+    } else if (order == FindingOrder::Impact) {
+        std::stable_sort(result.begin(), result.end(), [&](const Finding& a, const Finding& b) {
+            if (a.impact.score != b.impact.score) return a.impact.score > b.impact.score;
+            return by_severity(a, b);
+        });
+    } else {
+        // Higher severity and confidence first, then source order.
+        std::stable_sort(result.begin(), result.end(), by_severity);
+    }
     return result;
 }
 
@@ -250,6 +266,10 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
     const auto linking = Clock::now();
     analyze_calls(report, summaries, options.exclusions);
     report.timings.graph_ms += milliseconds_since(linking);
+
+    const auto estimating = Clock::now();
+    for (FileResult& file : report.files) estimate_impact(file);
+    report.timings.analysis_ms += milliseconds_since(estimating);
 
     report.timings.total_ms = milliseconds_since(started);
     return report;

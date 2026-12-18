@@ -9,6 +9,7 @@ namespace scars::report {
 
 struct ReportOptions {
     analysis::FindingFilter filter;
+    analysis::FindingOrder order = analysis::FindingOrder::Severity;
     bool metrics = false;  ///< Include the complexity of every function.
 };
 

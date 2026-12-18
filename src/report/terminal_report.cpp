@@ -24,12 +24,16 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
         out << '\n';
     }
 
-    const auto findings = report.ranked_findings(options.filter);
+    const auto findings = report.ranked_findings(options.filter, options.order);
     for (const analysis::Finding& finding : findings) {
         out << finding.file << ':' << finding.location.line << ':' << finding.location.column
             << ": [" << analysis::to_string(finding.severity) << "] " << finding.rule << ": "
             << finding.description;
         if (finding.confidence == analysis::Confidence::Potential) out << " (potential)";
+        if (options.order == analysis::FindingOrder::Impact) {
+            out << " (estimated impact " << analysis::impact_level(finding.impact.score) << ", "
+                << finding.impact.score << ')';
+        }
         out << "\n    " << finding.suggestion << '\n';
     }
     if (!findings.empty()) out << '\n';

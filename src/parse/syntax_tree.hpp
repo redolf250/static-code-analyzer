@@ -29,13 +29,23 @@ public:
     /// Not safe to call from several threads.
     Location location(TSNode node) const;
 
+    /// Where the node ends. Cheap when called in source order of the ends, which
+    /// is the order in which a traversal leaves nodes.
+    Location end_location(TSNode node) const;
+
 private:
+    /// The last position looked up.
+    struct Memo {
+        std::uint32_t row = 0;
+        std::size_t byte = 0;
+        std::uint32_t column = 1;
+    };
+    Location locate(Memo& memo, TSPoint point, std::size_t byte) const;
+
     std::string source_;
     TSTree* tree_;
-    // The last position looked up.
-    mutable std::uint32_t row_ = 0;
-    mutable std::size_t byte_ = 0;
-    mutable std::uint32_t column_ = 1;
+    mutable Memo start_;
+    mutable Memo end_;
 };
 
 }  // namespace scars::parse

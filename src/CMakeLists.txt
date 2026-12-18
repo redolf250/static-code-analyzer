@@ -12,6 +12,7 @@ add_library(scars_core STATIC
     analysis/rules/redundant_computation_rule.cpp
     analysis/rules/uninitialized_variable_rule.cpp
     analysis/reaching_definitions.cpp
+    analysis/impact.cpp
     graph/control_flow_graph.cpp
     graph/call_summary.cpp
     graph/call_linker.cpp

@@ -16,14 +16,32 @@ constexpr std::size_t none = static_cast<std::size_t>(-1);
 std::string_view type_of(TSNode node) { return ts_node_type(node); }
 
 struct Class {
-    std::unordered_map<std::string_view, std::size_t> methods;
-    std::vector<std::pair<std::size_t, std::string_view>> calls;  ///< Call index and name.
+    std::optional<std::size_t> symbol;  ///< The name the class is bound to, if any.
+    std::unordered_map<std::string_view, std::size_t> methods;  ///< Instance methods.
+    std::unordered_map<std::string_view, std::size_t> statics;
+    struct ThisCall {
+        std::size_t call;  ///< Index into the call sites.
+        std::string_view name;
+        bool in_static;  ///< `this` is the class itself, not an instance.
+    };
+    std::vector<ThisCall> calls;
 };
 
 struct Scope {
     std::size_t caller;
     std::size_t self;  ///< Class that `this` refers to, or none.
+    bool is_static;    ///< `this` is that class rather than an instance of it.
 };
+
+/// Whether a direct child is the given keyword, such as `static`.
+bool has_keyword(TSNode node, std::string_view keyword) {
+    const std::uint32_t count = ts_node_child_count(node);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const TSNode part = ts_node_child(node, i);
+        if (!ts_node_is_named(part) && type_of(part) == keyword) return true;
+    }
+    return false;
+}
 
 class Extractor {
 public:
@@ -37,7 +55,7 @@ public:
             summary_.reassigned.push_back(symbol.writes > 0);
         }
         path_ = path;
-        scopes_.push_back({module_caller, none});
+        scopes_.push_back({module_caller, none, false});
     }
 
     FileSummary run() {
@@ -58,9 +76,13 @@ private:
         if (type == "class_body") {
             class_stack_.push_back(classes_.size());
             classes_.emplace_back();
-            scopes_.push_back({scopes_.back().caller, class_stack_.back()});
+            classes_.back().symbol = class_symbol(path);
+            if (classes_.back().symbol) summary_.classes.try_emplace(*classes_.back().symbol);
+            scopes_.push_back({scopes_.back().caller, class_stack_.back(), false});
         } else if (type == "call_expression") {
             call(visit.node);
+        } else if (type == "new_expression") {
+            construct(visit.node);
         } else if (type == "import_statement") {
             import_statement(visit.node);
         } else if (type == "export_statement") {
@@ -88,23 +110,26 @@ private:
 
         // Arrow functions keep the surrounding `this`; methods take their class's.
         std::size_t self = none;
+        bool is_static = false;
         if (visit.type == "arrow_function") {
             self = scopes_.back().self;
+            is_static = scopes_.back().is_static;
         } else if (visit.type == "method_definition" && parent == "class_body") {
             self = class_stack_.back();
-            const TSNode name = child(visit.node, "name");
-            classes_[self].methods.emplace(tree_.text(name), index);
+            is_static = has_keyword(visit.node, "static");
+            add_method(self, tree_.text(child(visit.node, "name")), index, is_static);
         }
         if ((parent == "public_field_definition" || parent == "field_definition") &&
             !class_stack_.empty()) {
             const TSNode field = path[path.size() - 2].node;
             TSNode name = child(field, "name");
             if (ts_node_is_null(name)) name = child(field, "property");
+            is_static = has_keyword(field, "static");
             if (!ts_node_is_null(name)) {
-                classes_[class_stack_.back()].methods.emplace(tree_.text(name), index);
+                add_method(class_stack_.back(), tree_.text(name), index, is_static);
             }
         }
-        scopes_.push_back({index, self});
+        scopes_.push_back({index, self, is_static});
 
         // Remember which name calls this function.
         TSNode name = {};
@@ -115,6 +140,31 @@ private:
             name = child(path[path.size() - 2].node, "name");
         }
         if (const auto symbol = declared(name)) summary_.symbol_functions.emplace(*symbol, index);
+    }
+
+    /// Records a method, and tells the class's summary about constructors and statics.
+    void add_method(std::size_t owner, std::string_view name, std::size_t index,
+                    bool is_static) {
+        Class& cls = classes_[owner];
+        (is_static ? cls.statics : cls.methods).emplace(name, index);
+        if (!cls.symbol) return;
+        ClassInfo& info = summary_.classes[*cls.symbol];
+        if (is_static) {
+            info.statics.emplace(std::string(name), index);
+        } else if (name == "constructor") {
+            info.constructor = index;
+        }
+    }
+
+    /// The name a class is bound to: `class A {}` or `const A = class {}`.
+    std::optional<std::size_t> class_symbol(const Path& path) const {
+        if (path.size() < 2) return std::nullopt;
+        TSNode name = child(path[path.size() - 2].node, "name");
+        if (ts_node_is_null(name) && path.size() >= 3 &&
+            path[path.size() - 3].type == "variable_declarator") {
+            name = child(path[path.size() - 3].node, "name");
+        }
+        return declared(name);
     }
 
     std::optional<std::size_t> declared(TSNode name) const {
@@ -206,7 +256,8 @@ private:
         if (type == "this") {
             const std::size_t self = scopes_.back().self;
             if (self == none) return unresolved("method of an unknown object");
-            classes_[self].calls.emplace_back(summary_.calls.size(), tree_.text(property));
+            classes_[self].calls.push_back(
+                {summary_.calls.size(), tree_.text(property), scopes_.back().is_static});
             record(CallSite::Kind::Unresolved, 0, {}, "method not found in the class");
         } else if (type == "super") {
             unresolved("call through super");
@@ -221,13 +272,37 @@ private:
         }
     }
 
+    /// `new X()` and `new module.X()`.
+    void construct(TSNode node) {
+        const TSNode target = child(node, "constructor");
+        if (ts_node_is_null(target)) return;
+        const std::string_view type = type_of(target);
+        if (type == "identifier") {
+            if (const auto symbol = used(target)) {
+                record(CallSite::Kind::Construct, *symbol);
+            } else {
+                record(CallSite::Kind::External);
+            }
+        } else if (type == "member_expression" && type_of(child(target, "object")) == "identifier") {
+            if (const auto symbol = used(child(target, "object"))) {
+                record(CallSite::Kind::Construct, *symbol,
+                       std::string(tree_.text(child(target, "property"))));
+            } else {
+                record(CallSite::Kind::External);
+            }
+        } else {
+            unresolved("constructor of an unknown class");
+        }
+    }
+
     /// `this.m()` may precede the method, so it is linked after the walk.
     void link_this_calls() {
         for (const Class& owner : classes_) {
-            for (const auto& [index, name] : owner.calls) {
-                const auto method = owner.methods.find(name);
-                if (method == owner.methods.end()) continue;
-                CallSite& site = summary_.calls[index];
+            for (const Class::ThisCall& call : owner.calls) {
+                const auto& methods = call.in_static ? owner.statics : owner.methods;
+                const auto method = methods.find(call.name);
+                if (method == methods.end()) continue;
+                CallSite& site = summary_.calls[call.call];
                 site.kind = CallSite::Kind::Function;
                 site.target = method->second;
                 site.potential = true;  // A subclass can override the method.

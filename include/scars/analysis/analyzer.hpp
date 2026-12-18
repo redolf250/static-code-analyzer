@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,11 +45,19 @@ struct Timings {
     double total_ms = 0;
 };
 
+/// What the analysis took from a tsconfig.json at the root.
+struct ModuleAliasInfo {
+    bool found = false;  ///< A tsconfig.json with baseUrl or paths was used.
+    std::size_t path_patterns = 0;
+    std::optional<std::string> base_url;
+};
+
 struct ProjectReport {
     std::string project;
     std::vector<FileResult> files;
     std::vector<std::string> warnings;
     graph::CallGraph call_graph;
+    ModuleAliasInfo module_aliases;
     Timings timings;
 
     std::size_t files_parsed_cleanly() const;

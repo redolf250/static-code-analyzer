@@ -71,11 +71,39 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
                                    {"line", import.location.line},
                                    {"column", import.location.column}});
     }
-    const Json call_graph = {{"nodes", nodes},
-                             {"edges", edges},
-                             {"external_calls", calls.external_calls},
-                             {"unresolved_calls", calls.unresolved},
-                             {"dynamic_imports", dynamic_imports}};
+    Json call_graph = {{"nodes", nodes},
+                       {"edges", edges},
+                       {"external_calls", calls.external_calls},
+                       {"implicit_constructor_calls", calls.implicit_constructor_calls},
+                       {"unresolved_calls", calls.unresolved},
+                       {"dynamic_imports", dynamic_imports}};
+    if (options.calls) {
+        // FR-030: what each function depends on, and what depends on it.
+        Json dependencies = Json::array();
+        const auto reference = [&](std::size_t node, const graph::CallEdge& edge) {
+            return Json{{"file", calls.nodes[node].file},
+                        {"function", calls.nodes[node].name},
+                        {"line", calls.nodes[node].location.line},
+                        {"calls", edge.calls},
+                        {"confidence", analysis::to_string(edge.confidence)}};
+        };
+        std::vector<Json> callers(calls.nodes.size(), Json::array());
+        std::vector<Json> callees(calls.nodes.size(), Json::array());
+        for (const graph::CallEdge& edge : calls.edges) {
+            callees[edge.caller].push_back(reference(edge.callee, edge));
+            callers[edge.callee].push_back(reference(edge.caller, edge));
+        }
+        for (std::size_t i = 0; i < calls.nodes.size(); ++i) {
+            if (callers[i].empty() && callees[i].empty()) continue;
+            dependencies.push_back({{"id", i},
+                                    {"file", calls.nodes[i].file},
+                                    {"function", calls.nodes[i].name},
+                                    {"line", calls.nodes[i].location.line},
+                                    {"callers", callers[i]},
+                                    {"callees", callees[i]}});
+        }
+        call_graph["dependencies"] = dependencies;
+    }
 
     const parse::ConstructCounts constructs = report.constructs();
     const Json construct_counts = {
@@ -115,6 +143,11 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
         {"failures", failures},
         {"warnings", report.warnings},
         {"call_graph", call_graph},
+        {"module_aliases",
+         {{"tsconfig", report.module_aliases.found},
+          {"path_patterns", report.module_aliases.path_patterns},
+          {"base_url", report.module_aliases.base_url ? Json(*report.module_aliases.base_url)
+                                                      : Json(nullptr)}}},
         {"timings_ms",
          {{"discovery", report.timings.discovery_ms},
           {"read", report.timings.read_ms},

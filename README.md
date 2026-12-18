@@ -118,8 +118,23 @@ followed through relative imports, re-exports and `require`.
   or a reassigned variable.
 - Calls that cannot be followed are counted by reason, not guessed. This covers
   callbacks, `obj.method()`, `obj[key]()` and `super`.
-- Not followed yet: `new`, static methods called on a class name, and `tsconfig`
-  path aliases (treated as external packages).
+- `new X()` and `new module.X()` link to the constructor of the class. A class
+  without a constructor has nothing to link to, so such calls are counted as
+  `implicit_constructor_calls` rather than unresolved. A subclass that inherits
+  its constructor is counted the same way; the parent's constructor is not
+  followed.
+- `X.method()` links to a static method when `X` is a class of this file or an
+  imported one. A class that is reassigned makes the edge `potential`. Inherited
+  static methods are not followed, and `this.method()` inside a static method
+  looks only at static methods.
+- A `tsconfig.json` at the root of the analyzed folder is read for `baseUrl` and
+  `paths` (comments and trailing commas allowed, at most one `*` per pattern).
+  A specifier is linked only if it leads to a file that was analyzed; anything
+  else stays an external package. `extends`, project references and nested
+  tsconfig files are not followed, and a file that cannot be parsed produces a
+  warning and is ignored.
+- `--calls` lists the callers and callees of every function (FR-030), in the
+  terminal and as `call_graph.dependencies` in the JSON.
 
 ## Layout
 
@@ -146,7 +161,7 @@ it in `registry.cpp`.
 | Parsing | FR-006 to FR-010 | Done; the constructs of FR-008 are counted (see below) |
 | Scopes and symbols | FR-011 to FR-014 | Scopes and references done (FR-012, FR-013); no separate intermediate representation or dependency extraction yet |
 | Control flow | FR-015 to FR-019 | Done, within the limits above |
-| Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above |
+| Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above; includes `new`, static methods, `tsconfig` aliases and a dependency listing |
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
 | Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |

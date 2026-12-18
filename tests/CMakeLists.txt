@@ -14,7 +14,8 @@ add_executable(scars_tests
     unit/reaching_definitions_test.cpp
     unit/filters_test.cpp
     unit/impact_test.cpp
-    unit/constructs_test.cpp)
+    unit/constructs_test.cpp
+    unit/call_graph_classes_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json
@@ -82,3 +83,9 @@ add_test(NAME cli_lists_constructs_with_metrics
     COMMAND scars analyze "${IMPACT_FIXTURE}" --metrics)
 set_tests_properties(cli_lists_constructs_with_metrics PROPERTIES
     PASS_REGULAR_EXPRESSION "Constructs:.*loops +3")
+
+# The listing of callers and callees.
+add_test(NAME cli_lists_function_dependencies
+    COMMAND scars analyze "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/path-aliases" --calls)
+set_tests_properties(cli_lists_function_dependencies PROPERTIES
+    PASS_REGULAR_EXPRESSION "Function dependencies:.*src/app.ts:9 run.*calls: +shared/format.ts:1 format")

@@ -21,10 +21,11 @@ constexpr std::array<std::string_view, 8> extensions = {".ts",  ".tsx", ".js",  
 
 /// Where a name leads.
 struct Target {
-    enum class Kind { Function, Module, External, Unresolved };
+    enum class Kind { Function, Class, Module, External, Unresolved, ImplicitConstructor };
     Kind kind = Kind::Unresolved;
-    std::size_t file = 0;      ///< For Function and Module.
+    std::size_t file = 0;      ///< For Function, Class and Module.
     std::size_t function = 0;  ///< For Function.
+    std::size_t symbol = 0;    ///< For Class: the symbol the class is bound to.
     bool potential = false;
     std::string reason = "not a known function";
 };
@@ -43,8 +44,9 @@ Target external() {
 
 class Linker {
 public:
-    Linker(const std::vector<ProjectFile>& files, const std::vector<std::string>& excluded)
-        : files_(files), excluded_(excluded.begin(), excluded.end()) {
+    Linker(const std::vector<ProjectFile>& files, const std::vector<std::string>& excluded,
+           const std::optional<ModuleAliases>& aliases)
+        : files_(files), excluded_(excluded.begin(), excluded.end()), aliases_(aliases) {
         for (std::size_t i = 0; i < files.size(); ++i) paths_.emplace(files[i].path, i);
     }
 
@@ -75,6 +77,10 @@ private:
             const Target target = resolve(index, site);
             if (target.kind == Target::Kind::External) {
                 ++result_.graph.external_calls;
+                continue;
+            }
+            if (target.kind == Target::Kind::ImplicitConstructor) {
+                ++result_.graph.implicit_constructor_calls;
                 continue;
             }
             if (target.kind != Target::Kind::Function) {
@@ -121,19 +127,71 @@ private:
                 if (target.kind == Target::Kind::Module) {
                     target = resolve_export(target.file, "default", 0);
                 }
+                if (target.kind == Target::Kind::Class) return failed("class called without new");
                 return target;
             case CallSite::Kind::Member:
-                // Only a member of an imported module can be followed.
-                if (!file.imports.contains(site.target)) {
+                // Only a member of an imported module, or a static method of a class, can
+                // be followed.
+                if (!file.imports.contains(site.target) && !file.classes.contains(site.target)) {
                     return failed("method of an unknown object");
                 }
                 target = resolve_symbol(index, site.target, 0);
                 if (target.kind == Target::Kind::Module) {
-                    return resolve_export(target.file, site.member, 0);
+                    target = resolve_export(target.file, site.member, 0);
+                    return target.kind == Target::Kind::Class ? failed("class called without new")
+                                                              : target;
                 }
+                if (target.kind == Target::Kind::Class) return static_method(target, site.member);
                 if (target.kind == Target::Kind::External) return target;
                 return failed("method of an unknown object");
+            case CallSite::Kind::Construct:
+                return resolve_construct(index, site);
         }
+        return target;
+    }
+
+    /// `new X()` where X is a class, or an old-style constructor function.
+    Target resolve_construct(std::size_t index, const CallSite& site) const {
+        const FileSummary& file = *files_[index].summary;
+        Target target;
+        if (site.member.empty()) {
+            target = resolve_symbol(index, site.target, 0);
+            if (target.kind == Target::Kind::Module) {  // module.exports = class
+                target = resolve_export(target.file, "default", 0);
+            }
+        } else {
+            if (!file.imports.contains(site.target)) return failed("constructor of an unknown class");
+            target = resolve_symbol(index, site.target, 0);
+            if (target.kind == Target::Kind::Module) {
+                target = resolve_export(target.file, site.member, 0);
+            } else if (target.kind != Target::Kind::External) {
+                return failed("constructor of an unknown class");
+            }
+        }
+        if (target.kind != Target::Kind::Class) return target;
+
+        const ClassInfo& info = files_[target.file].summary->classes.at(target.symbol);
+        Target constructor;
+        constructor.potential = target.potential;
+        if (!info.constructor) {
+            constructor.kind = Target::Kind::ImplicitConstructor;
+            return constructor;
+        }
+        constructor.kind = Target::Kind::Function;
+        constructor.file = target.file;
+        constructor.function = *info.constructor;
+        return constructor;
+    }
+
+    Target static_method(const Target& cls, const std::string& name) const {
+        const ClassInfo& info = files_[cls.file].summary->classes.at(cls.symbol);
+        const auto found = info.statics.find(name);
+        if (found == info.statics.end()) return failed("method of an unknown object");
+        Target target;
+        target.kind = Target::Kind::Function;
+        target.file = cls.file;
+        target.function = found->second;
+        target.potential = cls.potential;
         return target;
     }
 
@@ -150,6 +208,14 @@ private:
         }
         const auto import = file.imports.find(symbol);
         if (import != file.imports.end()) return resolve_import(index, import->second, depth);
+        if (file.classes.contains(symbol)) {
+            Target target;
+            target.kind = Target::Kind::Class;
+            target.file = index;
+            target.symbol = symbol;
+            target.potential = file.reassigned[symbol];
+            return target;
+        }
         return failed("parameter or variable");
     }
 
@@ -199,13 +265,33 @@ private:
     }
 
     Target resolve_module(std::size_t from, const std::string& specifier) const {
-        if (!specifier.starts_with('.')) return external();  // A package.
-
         const auto as_path = [](const std::string& text) {
             return std::filesystem::path(std::u8string(text.begin(), text.end()));
         };
-        const std::filesystem::path joined =
-            (as_path(files_[from].path).parent_path() / as_path(specifier)).lexically_normal();
+        if (specifier.starts_with('.')) {
+            return locate((as_path(files_[from].path).parent_path() / as_path(specifier))
+                              .lexically_normal());
+        }
+        if (!aliases_) return external();  // A package.
+
+        // A path alias or a name relative to baseUrl, if it leads to a file we have;
+        // anything else is a package. The answer does not depend on the importer.
+        const auto cached = alias_cache_.find(specifier);
+        if (cached != alias_cache_.end()) return cached->second;
+        Target result = external();
+        for (const std::string& candidate : alias_candidates(*aliases_, specifier)) {
+            const Target found = locate(as_path(candidate.empty() ? "." : candidate));
+            if (found.kind == Target::Kind::Module || found.reason == "target file was not analyzed") {
+                result = found;
+                break;
+            }
+        }
+        alias_cache_.emplace(specifier, result);
+        return result;
+    }
+
+    /// The file a path (relative to the root, without an extension) refers to.
+    Target locate(const std::filesystem::path& joined) const {
         std::string base = to_utf8(joined);
         if (base == ".") base.clear();
         if (base.ends_with('/')) base.pop_back();
@@ -252,14 +338,17 @@ private:
     std::unordered_set<std::string> excluded_;
     std::unordered_map<std::string, std::size_t> paths_;
     std::map<std::pair<std::size_t, std::size_t>, CallEdge> edges_;
+    const std::optional<ModuleAliases>& aliases_;
+    mutable std::unordered_map<std::string, Target> alias_cache_;
     LinkedCalls result_;
 };
 
 }  // namespace
 
 LinkedCalls link_calls(const std::vector<ProjectFile>& files,
-                       const std::vector<std::string>& excluded_names) {
-    return Linker(files, excluded_names).run();
+                       const std::vector<std::string>& excluded_names,
+                       const std::optional<ModuleAliases>& aliases) {
+    return Linker(files, excluded_names, aliases).run();
 }
 
 std::vector<std::vector<std::size_t>> recursive_groups(const CallGraph& graph) {

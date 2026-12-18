@@ -58,6 +58,7 @@ struct ProjectReport {
     std::size_t syntax_errors() const;
     std::size_t functions() const;
     std::size_t classes() const;
+    parse::ConstructCounts constructs() const;  ///< Totals over all files.
     std::size_t cfg_nodes() const;
     std::size_t cfg_edges() const;
 

@@ -188,6 +188,12 @@ std::size_t ProjectReport::classes() const {
     return total;
 }
 
+parse::ConstructCounts ProjectReport::constructs() const {
+    parse::ConstructCounts total;
+    for (const FileResult& f : files) total += f.parsed.constructs;
+    return total;
+}
+
 std::vector<Finding> ProjectReport::ranked_findings(Severity minimum) const {
     FindingFilter filter;
     filter.minimum_severity = minimum;

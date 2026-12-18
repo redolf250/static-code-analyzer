@@ -77,6 +77,23 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
                              {"unresolved_calls", calls.unresolved},
                              {"dynamic_imports", dynamic_imports}};
 
+    const parse::ConstructCounts constructs = report.constructs();
+    const Json construct_counts = {
+        {"variable_declarations", constructs.variable_declarations},
+        {"function_declarations", constructs.function_declarations},
+        {"function_expressions", constructs.function_expressions},
+        {"arrow_functions", constructs.arrow_functions},
+        {"methods", constructs.methods},
+        {"class_declarations", constructs.class_declarations},
+        {"class_expressions", constructs.class_expressions},
+        {"conditional_statements", constructs.conditional_statements},
+        {"conditional_expressions", constructs.conditional_expressions},
+        {"loops", constructs.loops},
+        {"return_statements", constructs.return_statements},
+        {"function_calls", constructs.function_calls},
+        {"expression_statements", constructs.expression_statements},
+        {"assignments", constructs.assignments}};
+
     Json document = {
         {"project", report.project},
         {"tool_version", SCARS_VERSION},
@@ -86,6 +103,7 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
         {"files_failed", report.files_failed()},
         {"functions_identified", report.functions()},
         {"classes_identified", report.classes()},
+        {"constructs", construct_counts},
         {"cfg_nodes", report.cfg_nodes()},
         {"cfg_edges", report.cfg_edges()},
         {"call_graph_nodes", calls.nodes.size()},

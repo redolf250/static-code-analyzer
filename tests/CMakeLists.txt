@@ -12,7 +12,8 @@ add_executable(scars_tests
     unit/rules_test.cpp
     unit/call_graph_test.cpp
     unit/reaching_definitions_test.cpp
-    unit/filters_test.cpp)
+    unit/filters_test.cpp
+    unit/impact_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json
@@ -60,3 +61,17 @@ set_tests_properties(cli_combines_filters PROPERTIES
 add_test(NAME cli_rejects_an_unknown_category
     COMMAND scars analyze "${FILTER_FIXTURE}" --category no-such-thing)
 set_tests_properties(cli_rejects_an_unknown_category PROPERTIES WILL_FAIL TRUE)
+
+# Ordering on the command line.
+set(IMPACT_FIXTURE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/impact")
+add_test(NAME cli_sorts_by_impact
+    COMMAND scars analyze "${IMPACT_FIXTURE}" --sort impact)
+set_tests_properties(cli_sorts_by_impact PROPERTIES
+    PASS_REGULAR_EXPRESSION "estimated impact medium, 7.8")
+add_test(NAME cli_sorts_by_file
+    COMMAND scars analyze "${IMPACT_FIXTURE}" --format json --sort file)
+set_tests_properties(cli_sorts_by_file PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"sorted_by\": \"file\"")
+add_test(NAME cli_rejects_an_unknown_order
+    COMMAND scars analyze "${IMPACT_FIXTURE}" --sort loudest)
+set_tests_properties(cli_rejects_an_unknown_order PROPERTIES WILL_FAIL TRUE)

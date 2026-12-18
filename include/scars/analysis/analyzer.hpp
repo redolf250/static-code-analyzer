@@ -13,12 +13,20 @@
 
 namespace scars::analysis {
 
+/// How findings are listed.
+enum class FindingOrder {
+    Severity,  ///< Severity, then confidence, then position. The default.
+    Impact,    ///< Estimated impact, then as above.
+    File,      ///< Source order.
+};
+
 struct FileResult {
     std::string path;     ///< Relative to the analysis root, UTF-8.
     std::string failure;  ///< Non-empty if the file could not be read or analyzed.
     parse::ParseResult parsed;  ///< The syntax tree is released after analysis.
     std::vector<metrics::FunctionMetric> functions;
     std::vector<Finding> findings;
+    std::vector<parse::Range> loops;  ///< Loop extents, for estimating impact.
     std::size_t cfg_nodes = 0;
     std::size_t cfg_edges = 0;
     /// False for files that failed, have syntax errors or only declare types.
@@ -53,8 +61,9 @@ struct ProjectReport {
     std::size_t cfg_nodes() const;
     std::size_t cfg_edges() const;
 
-    /// Findings that pass the filter, most important first.
-    std::vector<Finding> ranked_findings(const FindingFilter& filter) const;
+    /// Findings that pass the filter, in the given order.
+    std::vector<Finding> ranked_findings(const FindingFilter& filter,
+                                         FindingOrder order = FindingOrder::Severity) const;
     /// Findings at `minimum` severity or above, most important first.
     std::vector<Finding> ranked_findings(Severity minimum = Severity::Informational) const;
 };

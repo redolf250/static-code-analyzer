@@ -10,4 +10,14 @@ struct Location {
     std::uint32_t column = 1;
 };
 
+/// From the start of a construct to just past its last character.
+struct Range {
+    Location begin;
+    Location end;
+};
+
+inline bool operator<(const Location& a, const Location& b) {
+    return a.line != b.line ? a.line < b.line : a.column < b.column;
+}
+
 }  // namespace scars::parse

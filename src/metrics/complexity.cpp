@@ -60,15 +60,46 @@ std::vector<FunctionMetric> measure(const parse::SyntaxTree& tree) {
             if (!visit.named) return;
             if (parse::is_function_node(visit.type)) {
                 open.push_back(functions.size());
-                functions.push_back({name_of(path, tree), tree.location(visit.node), 1});
+                functions.push_back({name_of(path, tree), tree.location(visit.node), 1, 0, 0, {}});
             } else if (!open.empty() && is_decision(visit, tree)) {
                 ++functions[open.back()].complexity;
             }
         },
         [&](const Path& path) {
-            if (path.back().named && parse::is_function_node(path.back().type)) open.pop_back();
+            if (path.back().named && parse::is_function_node(path.back().type)) {
+                functions[open.back()].end = tree.end_location(path.back().node);
+                open.pop_back();
+            }
         });
     return functions;
+}
+
+std::vector<parse::Range> find_loops(const parse::SyntaxTree& tree) {
+    std::vector<parse::Range> loops;
+    std::vector<std::size_t> open;
+    parse::walk(
+        tree.root(),
+        [&](const Path& path) {
+            const Visit& visit = path.back();
+            if (!visit.named) return;
+            const std::string_view type = visit.type;
+            if (type == "for_statement" || type == "for_in_statement" ||
+                type == "while_statement" || type == "do_statement") {
+                open.push_back(loops.size());
+                loops.push_back({tree.location(visit.node), {}});
+            }
+        },
+        [&](const Path& path) {
+            const Visit& visit = path.back();
+            if (!visit.named) return;
+            const std::string_view type = visit.type;
+            if (type == "for_statement" || type == "for_in_statement" ||
+                type == "while_statement" || type == "do_statement") {
+                loops[open.back()].end = tree.end_location(visit.node);
+                open.pop_back();
+            }
+        });
+    return loops;
 }
 
 }  // namespace scars::metrics

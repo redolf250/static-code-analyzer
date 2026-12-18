@@ -11,4 +11,7 @@ namespace scars::metrics {
 /// nested function count only toward that function.
 std::vector<FunctionMetric> measure(const parse::SyntaxTree& tree);
 
+/// The extent of every loop (`for`, `for...in/of`, `while`, `do`), in source order.
+std::vector<parse::Range> find_loops(const parse::SyntaxTree& tree);
+
 }  // namespace scars::metrics

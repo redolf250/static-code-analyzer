@@ -52,6 +52,7 @@ json comparable(const scars::analysis::ProjectReport& report) {
     options.calls = true;
     json document = json::parse(scars::report::to_json(report, options));
     document.erase("timings_ms");
+    document.erase("resources");
     document.erase("cache");
     return document;
 }

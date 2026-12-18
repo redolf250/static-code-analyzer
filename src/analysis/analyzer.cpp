@@ -17,6 +17,7 @@
 #include "metrics/complexity.hpp"
 #include "parse/syntax_tree.hpp"
 #include "scars/core/path_utils.hpp"
+#include "scars/core/process_memory.hpp"
 
 namespace fs = std::filesystem;
 
@@ -332,6 +333,7 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
     report.timings.analysis_ms += milliseconds_since(estimating);
 
     report.timings.total_ms = milliseconds_since(started);
+    report.timings.peak_memory_bytes = peak_memory_bytes();
     return report;
 }
 

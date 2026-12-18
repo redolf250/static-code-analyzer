@@ -16,6 +16,12 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
+      "name": "windows-gcc-benchmarks",
+      "displayName": "Windows (MSYS2 UCRT64 GCC) with benchmarks",
+      "inherits": "windows-gcc",
+      "cacheVariables": { "SCARS_BUILD_BENCHMARKS": "ON", "SCARS_BUILD_TESTS": "OFF" }
+    },
+    {
       "name": "windows-msvc",
       "displayName": "Windows (Visual Studio 2026, MSVC)",
       "generator": "Visual Studio 18 2026",
@@ -31,6 +37,7 @@
   ],
   "buildPresets": [
     { "name": "windows-gcc", "configurePreset": "windows-gcc" },
+    { "name": "windows-gcc-benchmarks", "configurePreset": "windows-gcc-benchmarks" },
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Release" },
     { "name": "linux", "configurePreset": "linux" }
   ],

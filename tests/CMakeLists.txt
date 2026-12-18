@@ -15,7 +15,8 @@ add_executable(scars_tests
     unit/filters_test.cpp
     unit/impact_test.cpp
     unit/constructs_test.cpp
-    unit/call_graph_classes_test.cpp)
+    unit/call_graph_classes_test.cpp
+    unit/cache_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json
@@ -89,3 +90,21 @@ add_test(NAME cli_lists_function_dependencies
     COMMAND scars analyze "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/path-aliases" --calls)
 set_tests_properties(cli_lists_function_dependencies PROPERTIES
     PASS_REGULAR_EXPRESSION "Function dependencies:.*src/app.ts:9 run.*calls: +shared/format.ts:1 format")
+
+# The cache on the command line: a second run reuses everything, and a cache inside
+# the analyzed folder is refused.
+set(CACHE_FOLDER "${CMAKE_CURRENT_BINARY_DIR}/cli-cache")
+add_test(NAME cli_cache_cold_run
+    COMMAND ${CMAKE_COMMAND} -E remove_directory "${CACHE_FOLDER}")
+add_test(NAME cli_cache_first_run
+    COMMAND scars analyze "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/impact" --cache "${CACHE_FOLDER}")
+set_tests_properties(cli_cache_first_run PROPERTIES
+    DEPENDS cli_cache_cold_run PASS_REGULAR_EXPRESSION "Cache: +0 reused, 4 analyzed")
+add_test(NAME cli_cache_second_run
+    COMMAND scars analyze "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/impact" --cache "${CACHE_FOLDER}")
+set_tests_properties(cli_cache_second_run PROPERTIES
+    DEPENDS cli_cache_first_run PASS_REGULAR_EXPRESSION "Cache: +4 reused, 0 analyzed")
+add_test(NAME cli_cache_inside_project_is_refused
+    COMMAND scars analyze "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/impact"
+            --cache "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/impact/.cache")
+set_tests_properties(cli_cache_inside_project_is_refused PROPERTIES WILL_FAIL TRUE)

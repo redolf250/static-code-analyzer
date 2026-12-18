@@ -60,6 +60,15 @@ for `--category` or for `--file`. Unlike `--exclude`, which removes files before
 the call graph is linked, these only change what is reported; the JSON output
 records the active filters and how many findings they hid.
 
+The `constructs` object in the JSON report (and the listing under `--metrics`)
+counts what FR-008 names: variable declarations (one per `let`, `const` or `var`
+statement, plus `for...in/of` heads that declare a variable), function
+declarations, function expressions, arrow functions, methods, class declarations
+and expressions, conditional statements (`if`, `switch`), conditional expressions
+(`?:`), loops, `return` statements, function calls (`new` excluded), expression
+statements and assignments (`=` and compound forms; initial values and `++` are
+not assignments). The node types behind each count are in `parser.hpp`.
+
 `--sort severity|impact|file` chooses the order. The default, `severity`, lists
 higher severity first, then confirmed before potential, then source order. Each
 finding also carries an *estimated* impact (`estimated_impact` in the JSON, shown
@@ -134,7 +143,7 @@ it in `registry.cpp`.
 | Area | Requirements | State |
 |---|---|---|
 | Source ingestion | FR-001 to FR-005 | Done |
-| Parsing | FR-006 to FR-010 | Done; FR-008 constructs are recognised internally, only functions and classes are counted |
+| Parsing | FR-006 to FR-010 | Done; the constructs of FR-008 are counted (see below) |
 | Scopes and symbols | FR-011 to FR-014 | Scopes and references done (FR-012, FR-013); no separate intermediate representation or dependency extraction yet |
 | Control flow | FR-015 to FR-019 | Done, within the limits above |
 | Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above |

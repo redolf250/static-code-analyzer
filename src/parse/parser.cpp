@@ -1,7 +1,9 @@
 #include "scars/parse/parser.hpp"
 
+#include <array>
 #include <limits>
 #include <stdexcept>
+#include <unordered_map>
 
 #include "parse/syntax_tree.hpp"
 #include "parse/walk.hpp"
@@ -29,6 +31,48 @@ bool is_class(std::string_view type) {
            type == "abstract_class_declaration";
 }
 
+using Counter = std::size_t ConstructCounts::*;
+
+/// Which count a node type adds to.
+const std::unordered_map<std::string_view, Counter>& counters() {
+    static const std::unordered_map<std::string_view, Counter> table = {
+        {"lexical_declaration", &ConstructCounts::variable_declarations},
+        {"variable_declaration", &ConstructCounts::variable_declarations},
+        {"function_declaration", &ConstructCounts::function_declarations},
+        {"generator_function_declaration", &ConstructCounts::function_declarations},
+        {"function_expression", &ConstructCounts::function_expressions},
+        {"generator_function", &ConstructCounts::function_expressions},
+        {"arrow_function", &ConstructCounts::arrow_functions},
+        {"method_definition", &ConstructCounts::methods},
+        {"class_declaration", &ConstructCounts::class_declarations},
+        {"abstract_class_declaration", &ConstructCounts::class_declarations},
+        {"class", &ConstructCounts::class_expressions},
+        {"if_statement", &ConstructCounts::conditional_statements},
+        {"switch_statement", &ConstructCounts::conditional_statements},
+        {"ternary_expression", &ConstructCounts::conditional_expressions},
+        {"for_statement", &ConstructCounts::loops},
+        {"for_in_statement", &ConstructCounts::loops},
+        {"while_statement", &ConstructCounts::loops},
+        {"do_statement", &ConstructCounts::loops},
+        {"return_statement", &ConstructCounts::return_statements},
+        {"call_expression", &ConstructCounts::function_calls},
+        {"expression_statement", &ConstructCounts::expression_statements},
+        {"assignment_expression", &ConstructCounts::assignments},
+        {"augmented_assignment_expression", &ConstructCounts::assignments},
+    };
+    return table;
+}
+
+constexpr std::array<Counter, 14> all_counters = {
+    &ConstructCounts::variable_declarations, &ConstructCounts::function_declarations,
+    &ConstructCounts::function_expressions,  &ConstructCounts::arrow_functions,
+    &ConstructCounts::methods,               &ConstructCounts::class_declarations,
+    &ConstructCounts::class_expressions,     &ConstructCounts::conditional_statements,
+    &ConstructCounts::conditional_expressions, &ConstructCounts::loops,
+    &ConstructCounts::return_statements,     &ConstructCounts::function_calls,
+    &ConstructCounts::expression_statements, &ConstructCounts::assignments,
+};
+
 bool has_error_child(TSNode node) {
     const std::uint32_t count = ts_node_child_count(node);
     for (std::uint32_t i = 0; i < count; ++i) {
@@ -48,6 +92,12 @@ void inspect(const SyntaxTree& tree, ParseResult& result) {
             if (visit.named) {
                 if (is_function_node(visit.type)) ++result.functions;
                 if (is_class(visit.type)) ++result.classes;
+                // `for (const k of xs)` declares k without a declaration node.
+                if (visit.type == "for_in_statement" && !ts_node_is_null(child(visit.node, "kind"))) {
+                    ++result.constructs.variable_declarations;
+                }
+                const auto counter = counters().find(visit.type);
+                if (counter != counters().end()) ++(result.constructs.*(counter->second));
             }
             if (ts_node_is_missing(visit.node)) {
                 result.errors.push_back(
@@ -80,6 +130,11 @@ Location SyntaxTree::location(TSNode node) const {
 
 Location SyntaxTree::end_location(TSNode node) const {
     return locate(end_, ts_node_end_point(node), ts_node_end_byte(node));
+}
+
+ConstructCounts& ConstructCounts::operator+=(const ConstructCounts& other) {
+    for (const Counter counter : all_counters) this->*counter += other.*counter;
+    return *this;
 }
 
 void Parser::Deleter::operator()(TSParser* parser) const noexcept { ts_parser_delete(parser); }

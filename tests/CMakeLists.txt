@@ -13,7 +13,8 @@ add_executable(scars_tests
     unit/call_graph_test.cpp
     unit/reaching_definitions_test.cpp
     unit/filters_test.cpp
-    unit/impact_test.cpp)
+    unit/impact_test.cpp
+    unit/constructs_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json
@@ -75,3 +76,9 @@ set_tests_properties(cli_sorts_by_file PROPERTIES
 add_test(NAME cli_rejects_an_unknown_order
     COMMAND scars analyze "${IMPACT_FIXTURE}" --sort loudest)
 set_tests_properties(cli_rejects_an_unknown_order PROPERTIES WILL_FAIL TRUE)
+
+# Construct counts in the terminal report.
+add_test(NAME cli_lists_constructs_with_metrics
+    COMMAND scars analyze "${IMPACT_FIXTURE}" --metrics)
+set_tests_properties(cli_lists_constructs_with_metrics PROPERTIES
+    PASS_REGULAR_EXPRESSION "Constructs:.*loops +3")

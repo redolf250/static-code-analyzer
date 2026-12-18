@@ -48,6 +48,23 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
             }
         }
         out << '\n';
+
+        const parse::ConstructCounts c = report.constructs();
+        out << "Constructs:\n"
+            << "  variable declarations   " << c.variable_declarations << '\n'
+            << "  function declarations   " << c.function_declarations << '\n'
+            << "  function expressions    " << c.function_expressions << '\n'
+            << "  arrow functions         " << c.arrow_functions << '\n'
+            << "  methods                 " << c.methods << '\n'
+            << "  class declarations      " << c.class_declarations << '\n'
+            << "  class expressions       " << c.class_expressions << '\n'
+            << "  conditional statements  " << c.conditional_statements << '\n'
+            << "  conditional expressions " << c.conditional_expressions << '\n'
+            << "  loops                   " << c.loops << '\n'
+            << "  return statements       " << c.return_statements << '\n'
+            << "  function calls          " << c.function_calls << '\n'
+            << "  expression statements   " << c.expression_statements << '\n'
+            << "  assignments             " << c.assignments << "\n\n";
     }
 
     out << "Files analyzed:           " << report.files.size() << '\n'

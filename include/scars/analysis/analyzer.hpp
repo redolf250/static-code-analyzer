@@ -45,6 +45,16 @@ struct Timings {
     double total_ms = 0;
 };
 
+/// How the on-disk cache of per-file results was used, if one was given.
+struct CacheStatistics {
+    bool enabled = false;
+    std::size_t hits = 0;      ///< Files whose stored results were reused.
+    std::size_t misses = 0;    ///< Files analyzed afresh (includes damaged entries).
+    std::size_t damaged = 0;   ///< Entries that could not be read and were replaced.
+    std::size_t stored = 0;    ///< Entries written.
+    std::size_t write_failures = 0;
+};
+
 /// What the analysis took from a tsconfig.json at the root.
 struct ModuleAliasInfo {
     bool found = false;  ///< A tsconfig.json with baseUrl or paths was used.
@@ -58,6 +68,7 @@ struct ProjectReport {
     std::vector<std::string> warnings;
     graph::CallGraph call_graph;
     ModuleAliasInfo module_aliases;
+    CacheStatistics cache;
     Timings timings;
 
     std::size_t files_parsed_cleanly() const;
@@ -80,6 +91,8 @@ struct ProjectReport {
 
 struct Options {
     std::vector<std::string> exclusions = ingest::default_exclusions();
+    /// Where to keep per-file results between runs. Must be outside the analyzed folder.
+    std::optional<std::filesystem::path> cache_directory;
 };
 
 /// Runs the pipeline over a file or directory. A failure in one file is

@@ -9,6 +9,7 @@
 #include <tuple>
 #include <unordered_map>
 
+#include "analysis/file_cache.hpp"
 #include "analysis/impact.hpp"
 #include "analysis/rules/rule.hpp"
 #include "graph/call_summary.hpp"
@@ -137,6 +138,18 @@ void analyze_calls(ProjectReport& report,
     }
 }
 
+/// Whether `directory` is the analyzed folder or somewhere below it.
+bool is_inside(const fs::path& directory, const fs::path& root) {
+    std::error_code error;
+    fs::path probe = fs::absolute(directory, error).lexically_normal();
+    while (true) {
+        if (fs::exists(probe, error) && fs::equivalent(probe, root, error)) return true;
+        const fs::path parent = probe.parent_path();
+        if (parent == probe || parent.empty()) return false;
+        probe = parent;
+    }
+}
+
 template <typename Predicate>
 std::size_t count_files(const std::vector<FileResult>& files, Predicate predicate) {
     return static_cast<std::size_t>(std::count_if(files.begin(), files.end(), predicate));
@@ -254,6 +267,16 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
         }
     }
 
+    std::optional<FileCache> cache;
+    if (options.cache_directory) {
+        std::error_code cache_error;
+        if (fs::is_directory(root, cache_error) && is_inside(*options.cache_directory, root)) {
+            throw std::runtime_error("the cache folder must be outside the analyzed folder");
+        }
+        cache.emplace(*options.cache_directory);
+        report.cache.enabled = true;
+    }
+
     parse::Parser parser;
     const auto rules = default_rules();
     report.files.reserve(found.files.size());
@@ -261,24 +284,43 @@ ProjectReport analyze(const fs::path& root, const Options& options) {
     for (const ingest::SourceFile& file : found.files) {
         FileResult result;
         result.path = to_utf8(file.relative);
+        std::optional<graph::FileSummary>& summary = summaries[report.files.size()];
+        bool reused = false;
+        std::uint64_t hash = 0;
         try {
             auto step = Clock::now();
             const std::string content = read_file(file.path);
+            if (cache) {
+                hash = content_hash(content);
+                reused = cache->load(result.path, hash, result, summary);
+            }
             report.timings.read_ms += milliseconds_since(step);
 
-            step = Clock::now();
-            result.parsed = parser.parse(content, file.language);
-            report.timings.parse_ms += milliseconds_since(step);
+            if (!reused) {
+                step = Clock::now();
+                result.parsed = parser.parse(content, file.language);
+                report.timings.parse_ms += milliseconds_since(step);
 
-            // Error recovery yields unreliable scopes, so rules need valid syntax.
-            if (result.parsed.errors.empty() && !is_declaration_file(file.relative)) {
-                summaries[report.files.size()] = apply_rules(rules, result, report.timings);
+                // Error recovery yields unreliable scopes, so rules need valid syntax.
+                if (result.parsed.errors.empty() && !is_declaration_file(file.relative)) {
+                    summary = apply_rules(rules, result, report.timings);
+                }
             }
         } catch (const std::exception& error) {
             result.failure = error.what();
         }
         result.parsed.tree.reset();  // Keeps memory use independent of project size.
+        if (cache && !reused && result.failure.empty()) cache->store(result.path, hash, result, summary);
         report.files.push_back(std::move(result));
+    }
+
+    if (cache) {
+        report.cache = cache->statistics();
+        report.cache.enabled = true;
+        if (report.cache.write_failures > 0) {
+            report.warnings.push_back("cache: could not write " +
+                                      std::to_string(report.cache.write_failures) + " entries");
+        }
     }
 
     const auto linking = Clock::now();

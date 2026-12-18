@@ -125,6 +125,11 @@ void write_terminal(std::ostream& out, const analysis::ProjectReport& report,
         << "Findings:                 " << findings.size();
     const std::size_t hidden = report.ranked_findings().size() - findings.size();
     if (hidden > 0) out << " (" << hidden << " hidden by filters)";
+    if (report.cache.enabled) {
+        out << "\nCache:                    " << report.cache.hits << " reused, "
+            << report.cache.misses << " analyzed";
+        if (report.cache.damaged > 0) out << " (" << report.cache.damaged << " damaged entries replaced)";
+    }
     out << "\nRules skipped for:        " << report.files_without_rules() << " file(s)\n"
         << std::fixed << std::setprecision(1)
         << "Time (ms):                " << report.timings.total_ms << " (discovery "

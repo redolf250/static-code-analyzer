@@ -156,6 +156,12 @@ std::string to_json(const analysis::ProjectReport& report, const ReportOptions& 
           {"analysis", report.timings.analysis_ms},
           {"total", report.timings.total_ms}}}};
     if (options.metrics) document["metrics"] = metrics;
+    if (report.cache.enabled) {
+        document["cache"] = {{"hits", report.cache.hits},
+                             {"misses", report.cache.misses},
+                             {"damaged", report.cache.damaged},
+                             {"stored", report.cache.stored}};
+    }
     document["sorted_by"] = options.order == analysis::FindingOrder::Impact ? "impact"
                             : options.order == analysis::FindingOrder::File   ? "file"
                                                                               : "severity";

@@ -136,6 +136,28 @@ followed through relative imports, re-exports and `require`.
 - `--calls` lists the callers and callees of every function (FR-030), in the
   terminal and as `call_graph.dependencies` in the JSON.
 
+## Incremental analysis
+
+`--cache <folder>` keeps what is worked out about each file (syntax errors,
+counts, metrics, findings and its call summary) between runs. A file is
+reused when its path, content hash (FNV-1a), the tool version and the cache
+format number all match; otherwise it is analyzed and its entry replaced.
+Everything that depends on other files (the linked call graph, callers,
+recursion and impact) is recomputed on every run, so editing one file never
+leaves another file's results stale. The summary and the JSON report show how
+many files were reused.
+
+- The folder must be outside the analyzed folder, and nothing else is ever
+  written into the project.
+- Entries are written to a temporary name and renamed. A damaged entry is
+  replaced and counted, and never changes the result.
+- Entries of files that were deleted are not removed.
+- The format number (`FileCache::format`) must be raised whenever a rule or the
+  stored data changes; the tool version only changes with releases.
+- Parsing and rules still run for every changed file, so this saves time on
+  large projects with few edits, not on a first run (which is slightly slower
+  because it writes the entries).
+
 ## Layout
 
 ```
@@ -165,5 +187,6 @@ it in `registry.cpp`.
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
 | Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
+| Incremental analysis | NFR-002, NFR-003 | `--cache` reuses per-file results; the call graph is relinked every run |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file, estimated impact and `--sort` |
 | Reporting | FR-038 to FR-041 | Done |

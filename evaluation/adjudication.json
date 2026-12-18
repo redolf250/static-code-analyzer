@@ -1,0 +1,18 @@
+[
+  {
+    "kind": "fp",
+    "file": "legacy_script.js",
+    "line": 9,
+    "rule": "DEAD_ASSIGNMENT",
+    "verdict": "label_wrong",
+    "reason": "The only read of 'second' is on line 8, before the assignment, so the value 2 can never be read. By the definition in LABELING.md this is a dead assignment; the labeler overlooked that the TDZ defect also makes the later assignment dead. Judgement call: it is a consequence of the labeled defect, so a reader could also call it noise."
+  },
+  {
+    "kind": "fn",
+    "file": "analytics.js",
+    "line": 32,
+    "rule": "REDUNDANT_COMPUTATION",
+    "verdict": "tool_wrong",
+    "reason": "'cfg.width * cfg.height * 2' is computed twice with no write in between, so the label is right. SCARS only reasons about plain variables, since a property read can be changed by any call or alias. This was a deliberately labeled known gap (see LABELING.md)."
+  }
+]

@@ -1,0 +1,399 @@
+{
+  "judged_by": "Claude (an AI assistant). No person has reviewed these judgements.",
+  "meaning": {
+    "correct": "the code at that place meets the rule's definition (a real instance, not a mistake of the tool)",
+    "actionable": "a maintainer would plausibly change the code because of the finding"
+  },
+  "judgements": [
+    {
+      "repo": "vue-core",
+      "file": "packages/compiler-sfc/src/style/cssVars.ts",
+      "line": 121,
+      "rule": "DEAD_ASSIGNMENT",
+      "description": "Value assigned to 'i' is never read.",
+      "correct": "yes",
+      "actionable": "marginal",
+      "reason": "The initial 0 is overwritten at the top of the loop before any read (checked in the source). Dead initializer, a common style."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages/reactivity/__tests__/gc.spec.ts",
+      "line": 31,
+      "rule": "DEAD_ASSIGNMENT",
+      "description": "Value assigned to 'c' is never read.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Deliberate: setting the variable to undefined releases it for the garbage-collection test."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages/reactivity/__tests__/gc.spec.ts",
+      "line": 45,
+      "rule": "DEAD_ASSIGNMENT",
+      "description": "Value assigned to 'c' is never read.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Deliberate: setting the variable to undefined releases it for the garbage-collection test."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages/runtime-core/__tests__/components/Suspense.spec.ts",
+      "line": 1982,
+      "rule": "DEAD_ASSIGNMENT",
+      "description": "Value assigned to 'expected' is never read.",
+      "correct": "yes",
+      "actionable": "marginal",
+      "reason": "The initial '' is overwritten at line 2071 before the first read at 2074. Dead initializer."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages/runtime-core/__tests__/components/Suspense.spec.ts",
+      "line": 2288,
+      "rule": "DEAD_ASSIGNMENT",
+      "description": "Value assigned to 'expected' is never read.",
+      "correct": "yes",
+      "actionable": "marginal",
+      "reason": "The initial '' is overwritten at line 2363 before the first read at 2366. Dead initializer."
+    },
+    {
+      "repo": "axios",
+      "file": "lib/adapters/http.js",
+      "line": 1746,
+      "rule": "REDUNDANT_COMPUTATION",
+      "description": "'maxBodyLength > -1' was already computed and nothing it uses has changed (first on line 1079).",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "The same comparison appears 670 lines earlier in a very large function; recomputing a comparison costs nothing measurable."
+    },
+    {
+      "repo": "axios",
+      "file": "lib/core/buildFullPath.js",
+      "line": 38,
+      "rule": "REDUNDANT_COMPUTATION",
+      "description": "'fragmentIndex === -1' was already computed and nothing it uses has changed (first on line 32).",
+      "correct": "yes",
+      "actionable": "marginal",
+      "reason": "The same comparison is two statements apart on lines 32 and 38. Correct, tiny gain."
+    },
+    {
+      "repo": "axios",
+      "file": "lib/helpers/formDataToStream.js",
+      "line": 72,
+      "rule": "UNINITIALIZED_VARIABLE",
+      "description": "'tag' is read before its declaration, which throws a ReferenceError.",
+      "correct": "no",
+      "actionable": "no",
+      "reason": "FALSE POSITIVE. 'tag' is an earlier property of the same destructuring pattern; defaults are evaluated left to right, so it is already initialized. No ReferenceError."
+    },
+    {
+      "repo": "axios",
+      "file": "lib/helpers/formDataToStream.js",
+      "line": 72,
+      "rule": "UNINITIALIZED_VARIABLE",
+      "description": "'size' is read before its declaration, which throws a ReferenceError.",
+      "correct": "no",
+      "actionable": "no",
+      "reason": "FALSE POSITIVE. 'size' is an earlier property of the same destructuring pattern, already initialized when 'boundary' is evaluated."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages-private/dts-test/defineComponent.test-d.tsx",
+      "line": 1945,
+      "rule": "UNINITIALIZED_VARIABLE",
+      "description": "'Child' is read before its declaration, which throws a ReferenceError.",
+      "correct": "no",
+      "actionable": "no",
+      "reason": "FALSE POSITIVE. 'typeof Child' sits inside a type assertion ('as { ... }'): it is a type-level use that is erased, not a runtime read."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages/runtime-dom/src/components/Transition.ts",
+      "line": 139,
+      "rule": "UNINITIALIZED_VARIABLE",
+      "description": "'name' is read before its declaration, which throws a ReferenceError.",
+      "correct": "no",
+      "actionable": "no",
+      "reason": "FALSE POSITIVE. 'name' is an earlier property of the same destructuring pattern, already initialized when the later defaults are evaluated."
+    },
+    {
+      "repo": "vue-core",
+      "file": "scripts/inline-enums.js",
+      "line": 243,
+      "rule": "UNINITIALIZED_VARIABLE",
+      "description": "'s' is read before anything is assigned to it, so it is always undefined.",
+      "correct": "yes",
+      "actionable": "yes",
+      "reason": "'s' is declared fresh on each call and never assigned before this line, so 's ||' is always the right-hand side. Harmless but pointless logic."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages/server-renderer/__tests__/render.spec.ts",
+      "line": 1285,
+      "rule": "UNREACHABLE_CODE",
+      "description": "Code can never be executed.",
+      "correct": "yes",
+      "actionable": "marginal",
+      "reason": "Statement after an unconditional 'throw'. Correct; probably a leftover in a test."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/unit/adapters/http.test.js",
+      "line": 36,
+      "rule": "UNUSED_IMPORT",
+      "description": "Import 'lookup' is never used.",
+      "correct": "yes",
+      "actionable": "yes",
+      "reason": "Imported 'lookup' is never used; every other occurrence of the word is a property name or a test title."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 7,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'legacyAuthConfig' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 10,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'invalidAuthConfig' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 36,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'contentEncodingParameters' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 39,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'acceptEncodingParameters' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 44,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'acceptEncodingValue' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 47,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'hasAcceptEncoding' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 70,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'contentTooLargeStatus' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 71,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'unprocessableContentStatus' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-added-types.ts",
+      "line": 117,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'responseDuration' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-typing.ts",
+      "line": 42,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'nullValidateStatusConfig' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-typing.ts",
+      "line": 46,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'undefinedValidateStatusConfig' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/cjs/tests/helpers/cjs-typing.ts",
+      "line": 385,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'promise' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 49,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'contentEncodingValue' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 50,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'contentEncodingTokens' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 55,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'acceptEncodingParameters' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 61,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'acceptEncodingTokens' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 62,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'acceptEncodingMatch' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 63,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'hasAcceptEncoding' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 85,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'unknownErrorStatus' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 86,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'contentTooLargeStatus' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-added-types.ts",
+      "line": 87,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'unprocessableContentStatus' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/module/esm/tests/helpers/esm-index.ts",
+      "line": 418,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'promise' is never used.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Variable exists only so the compiler type-checks the assignment in a type-test file; it is unused, but on purpose."
+    },
+    {
+      "repo": "axios",
+      "file": "tests/unit/adapters/http.test.js",
+      "line": 2414,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'closeServer' is never used.",
+      "correct": "yes",
+      "actionable": "yes",
+      "reason": "'closeServer' is defined at this line and never called (the other hit in the file is a different declaration)."
+    },
+    {
+      "repo": "vue-core",
+      "file": "packages-private/dts-test/defineComponent.test-d.tsx",
+      "line": 339,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'c' is assigned but never read.",
+      "correct": "yes",
+      "actionable": "no",
+      "reason": "Type-test file: the assignments exist only so the compiler checks them (each has an expected-error comment)."
+    },
+    {
+      "repo": "vue-core",
+      "file": "scripts/release.js",
+      "line": 92,
+      "rule": "UNUSED_VARIABLE",
+      "description": "Variable 'isCorePackage' is never used.",
+      "correct": "yes",
+      "actionable": "yes",
+      "reason": "'isCorePackage' is defined and never referenced anywhere in the file."
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "description": "Public repositories used to evaluate SCARS on real code, pinned by commit so the results can be reproduced. They are downloaded into evaluation/corpus/ (ignored by git) and are only read, never built or run.",
+  "repositories": [
+    {
+      "name": "chalk",
+      "url": "https://github.com/chalk/chalk",
+      "commit": "96a79b9fd859b1d0b9e2d2a6ea53803262f22a7f",
+      "language": "JavaScript",
+      "size_class": "small"
+    },
+    {
+      "name": "express",
+      "url": "https://github.com/expressjs/express",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "language": "JavaScript (CommonJS)",
+      "size_class": "medium"
+    },
+    {
+      "name": "axios",
+      "url": "https://github.com/axios/axios",
+      "commit": "d0b4227ce75fd93ff069aecda4b45361db4371cb",
+      "language": "JavaScript (ES modules) with some TypeScript",
+      "size_class": "medium"
+    },
+    {
+      "name": "vue-core",
+      "url": "https://github.com/vuejs/core",
+      "commit": "c4718f17f1b168317f326c916419ca26696ffced",
+      "language": "TypeScript",
+      "size_class": "large"
+    }
+  ]
+}

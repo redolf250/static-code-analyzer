@@ -1,0 +1,8 @@
+{
+  "name": "scars-eslint-baseline",
+  "private": true,
+  "description": "Runs a few built-in ESLint rules on the labeled files, for comparison with SCARS.",
+  "devDependencies": {
+    "eslint": "9.39.5"
+  }
+}

@@ -1,3 +1,8 @@
 /build/
 /CMakeUserPresets.json
 *.log
+
+# Downloaded repositories and tool installs used by the evaluation.
+/evaluation/corpus/
+/evaluation/baseline/node_modules/
+/evaluation/work/

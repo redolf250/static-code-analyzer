@@ -11,7 +11,8 @@ add_executable(scars_tests
     unit/analyzer_test.cpp
     unit/rules_test.cpp
     unit/call_graph_test.cpp
-    unit/reaching_definitions_test.cpp)
+    unit/reaching_definitions_test.cpp
+    unit/filters_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json
@@ -36,3 +37,26 @@ set_tests_properties(cli_analyzes_a_project PROPERTIES
     PASS_REGULAR_EXPRESSION "\"files_analyzed\": 4")
 add_test(NAME cli_rejects_a_missing_path COMMAND scars analyze no-such-path)
 set_tests_properties(cli_rejects_a_missing_path PROPERTIES WILL_FAIL TRUE)
+
+# Filters on the command line. Fixture findings: UNUSED_IMPORT, UNUSED_VARIABLE (src),
+# UNREACHABLE_CODE (src/lib) and DEAD_ASSIGNMENT (other).
+set(FILTER_FIXTURE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/filters")
+add_test(NAME cli_filters_by_category
+    COMMAND scars analyze "${FILTER_FIXTURE}" --format json --category dead-code --category UNUSED_IMPORT)
+set_tests_properties(cli_filters_by_category PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"findings_count\": 4")
+add_test(NAME cli_filters_by_rule
+    COMMAND scars analyze "${FILTER_FIXTURE}" --format json --category UNUSED_IMPORT)
+set_tests_properties(cli_filters_by_rule PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"findings_count\": 1")
+add_test(NAME cli_filters_by_file
+    COMMAND scars analyze "${FILTER_FIXTURE}" --format json --file src/lib)
+set_tests_properties(cli_filters_by_file PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"findings_count\": 1")
+add_test(NAME cli_combines_filters
+    COMMAND scars analyze "${FILTER_FIXTURE}" --format json --file src --severity medium)
+set_tests_properties(cli_combines_filters PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"findings_count\": 2")
+add_test(NAME cli_rejects_an_unknown_category
+    COMMAND scars analyze "${FILTER_FIXTURE}" --category no-such-thing)
+set_tests_properties(cli_rejects_an_unknown_category PROPERTIES WILL_FAIL TRUE)

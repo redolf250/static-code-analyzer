@@ -13,7 +13,7 @@
       "description": "Value assigned to 'i' is never read.",
       "correct": "yes",
       "actionable": "marginal",
-      "reason": "The initial 0 is overwritten at the top of the loop before any read (checked in the source). Dead initializer, a common style."
+      "reason": "The initial 0 is overwritten at the top of the loop before any read; 'i' is not read after the loop (the function ends by returning 'last' and 'out'). Checked in the source. Dead initializer, a common style."
     },
     {
       "repo": "vue-core",
@@ -63,7 +63,7 @@
       "description": "'maxBodyLength > -1' was already computed and nothing it uses has changed (first on line 1079).",
       "correct": "yes",
       "actionable": "no",
-      "reason": "The same comparison appears 670 lines earlier in a very large function; recomputing a comparison costs nothing measurable."
+      "reason": "'maxBodyLength' is a const (line 800), so it cannot change between this comparison and the same one on line 1079; checked in the source. Recomputing a comparison costs nothing measurable."
     },
     {
       "repo": "axios",

@@ -50,13 +50,13 @@ def corrected_labels():
     return labels
 
 
-def run_eslint():
+def run_eslint(config_name):
     baseline = here / "baseline"
     node = shutil.which("node")
     if not node or not (baseline / "node_modules" / "eslint").exists():
         sys.exit("ESLint is not installed: run `npm install --ignore-scripts` in evaluation/baseline/")
     done = subprocess.run([node, str(baseline / "node_modules" / "eslint" / "bin" / "eslint.js"), "--no-warn-ignored",
-                           "--config", str(baseline / "eslint.config.mjs"), "--format", "json",
+                           "--config", str(baseline / config_name), "--format", "json",
                            "seeded"], capture_output=True, text=True, cwd=here)
     messages = []
     for entry in json.loads(done.stdout):
@@ -81,22 +81,26 @@ def main():
 
     labels = corrected_labels()
     scars = [f for f in seeded_eval.run_tool(args.exe)["findings"] if f["file"].endswith((".js", ".jsx"))]
-    eslint = run_eslint()
-    parse_errors = [m for m in eslint if m["rule"] is None]
+    eslint = run_eslint("eslint.config.mjs")
+    tuned = run_eslint("eslint.tuned.config.mjs")
+    parse_errors = [m for m in eslint + tuned if m["rule"] is None]
 
     result = {"files": sorted({l["file"] for l in labels}), "groups": {}, "eslint_parse_errors": parse_errors}
-    print(f"{'rule group':24s} {'tool':8s} {'tp':>3s} {'fp':>3s} {'fn':>3s}   P     R     F1")
+    print(f"{'rule group':24s} {'tool':12s} {'tp':>3s} {'fp':>3s} {'fn':>3s}   P     R     F1")
     for group, (scars_rules, eslint_rule) in PAIRS.items():
         wanted = {(l["file"], l["line"]) for l in labels if set(l["accept"]) & scars_rules}
         by_scars = {(pathlib.PurePath(f["file"]).name, f["line"]) for f in scars if f["rule"] in scars_rules}
         by_eslint = {(m["file"], m["line"]) for m in eslint if m["rule"] == eslint_rule}
+        by_tuned = {(m["file"], m["line"]) for m in tuned if m["rule"] == eslint_rule}
         result["groups"][group] = {"labels": len(wanted), "scars": score_group(wanted, by_scars),
                                    "eslint": score_group(wanted, by_eslint),
-                                   "eslint_only_lines": sorted(f"{a}:{b}" for a, b in by_eslint - wanted)}
-        for tool in ("scars", "eslint"):
+                                   "eslint_tuned": score_group(wanted, by_tuned),
+                                   "eslint_only_lines": sorted(f"{a}:{b}" for a, b in by_eslint - wanted),
+                                   "eslint_tuned_only_lines": sorted(f"{a}:{b}" for a, b in by_tuned - wanted)}
+        for tool in ("scars", "eslint", "eslint_tuned"):
             row = result["groups"][group][tool]
             fmt = lambda v: " -  " if v is None else f"{v:.2f}"
-            print(f"{group:24s} {tool:8s} {row['tp']:3d} {row['fp']:3d} {row['fn']:3d}   {fmt(row['precision'])}  {fmt(row['recall'])}  {fmt(row['f1'])}")
+            print(f"{group:24s} {tool:12s} {row['tp']:3d} {row['fp']:3d} {row['fn']:3d}   {fmt(row['precision'])}  {fmt(row['recall'])}  {fmt(row['f1'])}")
     if args.output:
         pathlib.Path(args.output).write_text(json.dumps(result, indent=2), encoding="utf-8")
 

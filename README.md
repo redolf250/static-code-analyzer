@@ -41,6 +41,7 @@ docker run --rm -v "${PWD}:/work" scars analyze /work
 | `UNREACHABLE_CODE` | medium | The first statement of each region that can never run |
 | `DEAD_ASSIGNMENT` | medium | Assigned values that nothing can read |
 | `REDUNDANT_COMPUTATION` | low | Arithmetic or comparison expressions already computed on every path, with nothing they use changed |
+| `UNINITIALIZED_VARIABLE` | high, or medium when the value is only `undefined` | A variable read before its declaration (a `ReferenceError`), or before anything was assigned to it |
 | `HIGH_COMPLEXITY` | medium, high above 20 | Functions with cyclomatic complexity above 10 |
 | `RECURSIVE_FUNCTION` | informational | Functions that call themselves or each other |
 
@@ -61,6 +62,13 @@ Known limits:
   at least two operators on local variables and parameters are tracked. Calls,
   member access, `this`, closures and variables assigned inside `try` are left
   out. Only the outermost of a nest of repeated expressions is reported.
+- Uninitialized reads are only reported when every value that can arrive is "not
+  assigned yet"; a read that might be assigned is left alone. Only the first
+  read of each variable is reported. A `let` inside a loop is not considered
+  again on later iterations, which can hide a read before its declaration.
+- Reaching definitions cover local variables only, not parameters, and skip
+  captured variables, variables assigned inside `try`, and functions with more
+  than about 50 million block-and-definition pairs.
 - Control flow does not split `&&` or `?:`, does not know that calls such as
   `process.exit()` never return, and is not modelled past 1000 nested statements.
 
@@ -103,7 +111,7 @@ it in `registry.cpp`.
 | Control flow | FR-015 to FR-019 | Done, within the limits above |
 | Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above |
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
-| Data-flow analyses | FR-031 | Live variables and available expressions; reaching definitions not started |
+| Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, severity filter; no filter by file or category, no impact estimate |
 | Reporting | FR-038 to FR-041 | Done |

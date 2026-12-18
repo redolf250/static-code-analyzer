@@ -10,11 +10,15 @@ add_executable(scars_tests
     unit/parser_test.cpp
     unit/analyzer_test.cpp
     unit/rules_test.cpp
-    unit/call_graph_test.cpp)
+    unit/call_graph_test.cpp
+    unit/reaching_definitions_test.cpp)
 target_link_libraries(scars_tests PRIVATE
     scars_core
     nlohmann_json::nlohmann_json
+    tree_sitter_core
     GTest::gtest_main)
+# Some tests exercise internal analyses directly.
+target_include_directories(scars_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_compile_definitions(scars_tests PRIVATE
     SCARS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 scars_set_warnings(scars_tests)

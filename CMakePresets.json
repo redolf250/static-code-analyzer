@@ -16,6 +16,14 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
+      "name": "windows-msvc",
+      "displayName": "Windows (Visual Studio 2026, MSVC)",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
       "name": "linux",
       "inherits": "base",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
@@ -23,10 +31,12 @@
   ],
   "buildPresets": [
     { "name": "windows-gcc", "configurePreset": "windows-gcc" },
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Release" },
     { "name": "linux", "configurePreset": "linux" }
   ],
   "testPresets": [
     { "name": "windows-gcc", "configurePreset": "windows-gcc", "output": { "outputOnFailure": true } },
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "linux", "configurePreset": "linux", "output": { "outputOnFailure": true } }
   ]
 }

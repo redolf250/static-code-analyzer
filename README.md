@@ -14,6 +14,22 @@ cmake --build --preset windows-gcc
 ctest --preset windows-gcc
 ```
 
+### Visual Studio (not yet verified)
+
+A preset for Visual Studio 2026 with MSVC is provided, with the "Desktop
+development with C++" workload installed:
+
+```powershell
+cmake --preset windows-msvc
+cmake --build --preset windows-msvc
+ctest --preset windows-msvc
+```
+
+**This has not been built or tested.** It was written without access to the MSVC
+toolset (only GCC was available). The code avoids GCC-only constructs and the
+build files have an MSVC branch, but treat the first MSVC build as likely to need
+small fixes. The result is `build\windows-msvc\apps\scars\Release\scars.exe`.
+
 ## Run
 
 ```powershell
@@ -26,6 +42,9 @@ ctest --preset windows-gcc
 finds syntax errors), 1 if it cannot run, and 2 for bad arguments.
 
 ## Linux through Docker
+
+The `Dockerfile` has not been built yet (the Docker daemon was not running when
+it was written), so treat it as untested.
 
 ```powershell
 docker build -t scars .
@@ -187,6 +206,7 @@ it in `registry.cpp`.
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
 | Data-flow analyses | FR-031 | Live variables, available expressions and reaching definitions |
 | Redundant computation | FR-027 | Done for local arithmetic expressions, within the limits above |
+| Build on Windows with GCC | NFR-012 | Built and tested; MSVC preset and Docker image written but unverified |
 | Incremental analysis | NFR-002, NFR-003 | `--cache` reuses per-file results; the call graph is relinked every run |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file, estimated impact and `--sort` |
 | Reporting | FR-038 to FR-041 | Done |

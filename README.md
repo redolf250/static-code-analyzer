@@ -184,6 +184,12 @@ Every report also carries the peak memory of the process
 (`resources.peak_memory_bytes`). It is a high-water mark, so it covers all work
 done so far in that process.
 
+## Evaluation
+
+`evaluation/` holds the scripts, and `docs/evaluation.md` the results and their limits. `python -I evaluation/make_report.py <scars.exe>` reruns everything (it needs the pinned repositories from `evaluation/fetch_corpus.py`; ESLint is optional). The labeled files are in `evaluation/seeded/`, with the definitions used in `LABELING.md`; the judged real-code findings are in `evaluation/judgements.json`.
+
+Read the first paragraph of the report: every label and judgement was made by an AI assistant, so a person should check a sample before the numbers are quoted.
+
 ## Incremental analysis
 
 `--cache <folder>` keeps what is worked out about each file (syntax errors,
@@ -229,7 +235,9 @@ it in `registry.cpp`.
 |---|---|---|
 | Source ingestion | FR-001 to FR-005 | Done |
 | Parsing | FR-006 to FR-010 | Done; the constructs of FR-008 are counted (see below) |
-| Scopes and symbols | FR-011 to FR-014 | Scopes and references done (FR-012, FR-013); no separate intermediate representation or dependency extraction yet |
+| Intermediate representation | FR-011 | Not one data structure: the semantic model (symbols, scopes, reads and writes), the per-function control-flow graphs (with the expressions of each block) and the per-file call summaries together are what the rules work on. Nothing was refactored into a single representation |
+| Scopes and symbols | FR-012, FR-013 | Done |
+| Dependency extraction | FR-014 | Three relationships: which definitions reach which reads (variables and statements, inside a function), which function calls which, and which file imports which (`--calls` lists them). There is no program dependence graph between arbitrary statements |
 | Control flow | FR-015 to FR-019 | Done, within the limits above |
 | Call graph | FR-020 to FR-024, FR-030 | Done, within the limits above; includes `new`, static methods, `tsconfig` aliases and a dependency listing |
 | Unused, unreachable, dead assignment, complexity | FR-025, FR-026, FR-028, FR-029 | Done |
@@ -240,3 +248,5 @@ it in `registry.cpp`.
 | Incremental analysis | NFR-002, NFR-003 | `--cache` reuses per-file results; the call graph is relinked every run |
 | Severity and recommendations | FR-032 to FR-037 | Severity, explanation, ranking by severity and confidence, filters by severity, category and file, estimated impact and `--sort` |
 | Reporting | FR-038 to FR-041 | Done |
+| Validation and evaluation | NFR-018, section 8.3, RQ1 to RQ3 | Scripts, labeled files, a pinned corpus, a mutation test and an ESLint comparison, with the results in [docs/evaluation.md](docs/evaluation.md). The labels and judgements were made by an AI assistant and have not been checked by a person, so the figures are not yet "manually verified" results |
+| Reinforcement learning | Section 11, RQ4 | Not started; outside the first release, and RQ4 is unanswered |

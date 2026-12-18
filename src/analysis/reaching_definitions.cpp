@@ -128,7 +128,8 @@ private:
                 const semantic::Symbol& symbol = model_.symbols[access.symbol];
                 if (!candidate(symbol) || excluded_.contains(access.symbol)) continue;
                 pseudo_bit(access.symbol);
-                if (access.use) {
+                // A read inside a type is erased at run time, so it cannot hit a dead zone.
+                if (access.use && !access.type_only) {
                     events.push_back({access.order, Event::Kind::Use, access.symbol, 0, false,
                                       access});
                 }
